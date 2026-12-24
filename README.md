@@ -5,8 +5,8 @@
 <h1 align="center">AstroStacker</h1>
 
 <p align="center">
-  Stacking, star trail, dan pengolahan astrofoto langsung di ponsel Android — dari JPG, HEIF, maupun DNG.<br>
-  <i>Astrophotography stacking, star trails and editing on your Android phone — from JPG, HEIF or DNG.</i>
+  Stacking, star trail, lucky imaging Bulan/planet, dan pengolahan astrofoto langsung di ponsel Android — dari foto maupun video.<br>
+  <i>Astrophotography stacking, star trails, lunar/planetary lucky imaging and editing on your Android phone — from photos or video.</i>
 </p>
 
 <p align="center">
@@ -29,6 +29,14 @@
 | **Star trail** | Mode lighten tanpa registrasi, opsi efek komet |
 | **Keluaran** | TIFF RGB 16-bit **linear** (untuk Siril/PixInsight/Photoshop) dan JPEG ter-stretch |
 
+### Video (tab **Video**)
+| Fitur | Keterangan |
+|---|---|
+| **Bulan / Matahari / Planet** | Lucky imaging dari video HP (mis. HP ditempel di eyepiece teleskop manual): ketajaman tiap frame dinilai, 5–100% terbaik dipakai, alignment global (phase correlation) + **multi-titik** (Lucas–Kanade) — Bulan yang hanyut di frame tetap terkejar |
+| **Penajaman wavelet** | 5 lapis seperti Registax + peredam noise, pratinjau dengan zoom, preset Bulan |
+| **Timelapse → Stacking / Star trail** | Frame video (setiap ke-N, maks 1000) diproses mesin stacking atau star trail yang sama dengan tab Foto |
+| **Input** | Video MP4/3GP/MKV yang bisa didekode HP (H.264/HEVC/…), rotasi & ruang warna dibaca dari metadata |
+
 ### Editor
 | Fitur | Keterangan |
 |---|---|
@@ -48,6 +56,11 @@ Memori tidak bergantung pada jumlah frame; foto 12 MP butuh ±340 MB tanpa kalib
 3. Pilih mode **Stacking** atau **Star trail**, lalu tekan tombol mulai. Layar dibiarkan menyala selama proses.
 4. Bila *Pisahkan latar depan* aktif, tekan **Blend latar depan** untuk mengatur masker langit/tanah.
 5. Buka **Editor**: crop → background extraction → warna → stretch → simpan.
+
+**Bulan dari video:** tab **Video** → *Pilih video* → mode *Bulan / Matahari / Planet* → *Mulai lucky imaging*
+→ atur *Penajaman wavelet* (mulai dari *Preset Bulan*) → simpan atau *Lanjut ke editor*.
+Tips merekam: kunci fokus & eksposur di aplikasi kamera, matikan stabilisasi video dan HDR, rekam 20–60 detik.
+⚠ Untuk Matahari selalu gunakan filter surya yang benar.
 
 Tips:
 - Matikan watermark/cap waktu di aplikasi kamera.
@@ -81,6 +94,9 @@ app/src/main/java/id/ac/itera/astrostack/
     StackEngine.kt     alur stacking / star trail / stack latar depan per kanal
     EditCore.kt        pipeline editor, auto warna & stretch, background extraction
     Blend.kt           masker otomatis, kuas, horizon, feather, blend
+    VideoReader.kt     dekode video (MediaCodec) → RGB, ekstraksi frame timelapse
+    Lucky.kt           lucky imaging: penilaian frame, phase correlation, titik alignment, stack
+    Wavelet.kt         penajaman wavelet à trous
     Crop.kt            crop & pangkas tepi kosong
     TiffIO.kt          baca/tulis TIFF 16-bit
   MainActivity.kt, *Screen.kt, *ViewModel.kt   UI Jetpack Compose
@@ -91,7 +107,7 @@ app/src/main/java/id/ac/itera/astrostack/
 Dikembangkan oleh **Tim Pengembang AstroStacker** di Observatorium Astronomi Itera Lampung,
 Institut Teknologi Sumatera. Dibuat dengan bantuan Claude Opus 5.5.
 
-Fitur terinspirasi dari Siril, DeepSkyStacker, PixInsight, dan Sequator; tidak ada kode sumber mereka yang disertakan.
+Fitur terinspirasi dari Siril, DeepSkyStacker, PixInsight, Sequator, AutoStakkert!, dan Registax; tidak ada kode sumber mereka yang disertakan.
 Rincian pustaka pihak ketiga dan referensi algoritma ada di [NOTICE](NOTICE) dan di menu **Tentang** aplikasi.
 
 ## Lisensi

@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -30,12 +31,15 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -73,7 +77,9 @@ fun AppRoot() {
     val stackVm: StackViewModel = viewModel()
     val editVm: EditorViewModel = viewModel()
     val blendVm: BlendViewModel = viewModel()
+    val videoVm: VideoViewModel = viewModel()
     var screen by rememberSaveable { mutableStateOf("stack") }
+    var tab by rememberSaveable { mutableIntStateOf(0) }
     when (screen) {
         "edit" -> EditorScreen(editVm, onBack = { screen = "stack" })
         "about" -> AboutScreen(onBack = { screen = "stack" })
@@ -82,13 +88,29 @@ fun AppRoot() {
             onBack = { screen = "stack" },
             onDone = { f, mask -> editVm.openFile(f, "Hasil blend", mask); screen = "edit" }
         )
-        else -> StackScreen(
-            stackVm,
-            onEditResult = { f -> editVm.openFile(f, "Hasil stack"); screen = "edit" },
-            onEditUri = { u -> editVm.openUri(u); screen = "edit" },
-            onAbout = { screen = "about" },
-            onBlend = { sky, fg -> blendVm.open(sky, fg); screen = "blend" }
-        )
+        // statusBarsPadding di sini "memakai" inset status bar, sehingga systemBarsPadding di layar
+        // di bawahnya tidak menambah jarak dobel
+        else -> Column(Modifier.fillMaxSize().statusBarsPadding()) {
+            // Tab Foto (layar stacking yang sudah ada) | Video (lucky imaging & timelapse)
+            TabRow(selectedTabIndex = tab) {
+                Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("Foto") })
+                Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("Video") })
+            }
+            if (tab == 0) {
+                StackScreen(
+                    stackVm,
+                    onEditResult = { f -> editVm.openFile(f, "Hasil stack"); screen = "edit" },
+                    onEditUri = { u -> editVm.openUri(u); screen = "edit" },
+                    onAbout = { screen = "about" },
+                    onBlend = { sky, fg -> blendVm.open(sky, fg); screen = "blend" }
+                )
+            } else {
+                VideoScreen(
+                    videoVm,
+                    onEdit = { f, auto -> editVm.openFile(f, "Hasil video", null, auto); screen = "edit" }
+                )
+            }
+        }
     }
 }
 

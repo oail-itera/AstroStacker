@@ -28,6 +28,11 @@ Algorithms and specifications (implemented independently for this project):
   * Running mean/variance: Welford, B. P. (1962), Technometrics 4(3), 419-420.
   * Thin-plate spline (RBF background extraction): Bookstein, F. L. (1989),
     "Principal Warps", IEEE TPAMI 11(6), 567-585.
+  * Phase correlation: Kuglin, C. D., & Hines, D. C. (1975), Proc. IEEE
+    Int. Conf. on Cybernetics and Society, 163-165.
+  * Lucas-Kanade registration: Lucas, B. D., & Kanade, T. (1981), Proc. IJCAI, 674-679.
+  * A trous wavelet transform: Holschneider et al. (1989); Starck, J.-L., &
+    Murtagh, F. (2006), Astronomical Image and Data Analysis, Springer.
   * Lossless JPEG (DNG decoding): ITU-T Recommendation T.81 | ISO/IEC 10918-1.
   * Adobe Digital Negative (DNG) Specification; TIFF Revision 6.0.
   * sRGB transfer function: IEC 61966-2-1:1999.
@@ -35,7 +40,8 @@ Algorithms and specifications (implemented independently for this project):
 ------------------------------------------------------------------------------
 Acknowledgements:
 
-Features were inspired by Siril, DeepSkyStacker, PixInsight and Sequator.
+Features were inspired by Siril, DeepSkyStacker, PixInsight, Sequator,
+AutoStakkert! and Registax.
 No source code from these projects is included. LibRaw was used only during
 testing to verify the DNG decoder and is not distributed with the application.
 This project is not affiliated with or endorsed by any of these projects.

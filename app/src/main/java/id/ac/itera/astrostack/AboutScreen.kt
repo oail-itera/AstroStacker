@@ -104,6 +104,22 @@ private val REFERENCES = listOf(
                 "IEEE TPAMI, 11(6), 567–585."
     ),
     Reference(
+        "Phase correlation (alignment global video Bulan/planet)",
+        "Kuglin, C. D., & Hines, D. C. (1975). The Phase Correlation Image Alignment Method. " +
+                "Proc. IEEE Int. Conf. on Cybernetics and Society, 163–165."
+    ),
+    Reference(
+        "Lucas–Kanade (alignment multi-titik lucky imaging)",
+        "Lucas, B. D., & Kanade, T. (1981). An Iterative Image Registration Technique with an Application " +
+                "to Stereo Vision. Proc. IJCAI, 674–679."
+    ),
+    Reference(
+        "Wavelet à trous (penajaman ala Registax)",
+        "Holschneider, M., Kronland-Martinet, R., Morlet, J., & Tchamitchian, Ph. (1989). A Real-Time Algorithm " +
+                "for Signal Analysis with the Help of the Wavelet Transform; Starck, J.-L., & Murtagh, F. (2006). " +
+                "Astronomical Image and Data Analysis, Springer."
+    ),
+    Reference(
         "Dekode Lossless JPEG pada DNG",
         "ITU-T Recommendation T.81 (1992) | ISO/IEC 10918-1: Digital Compression and Coding of " +
                 "Continuous-Tone Still Images, proses lossless (SOF3)."
@@ -128,6 +144,7 @@ private val INSPIRATIONS = listOf(
     "DeepSkyStacker (deepskystacker.free.fr) — registrasi dengan model distorsi polinomial.",
     "PixInsight (Pleiades Astrophoto) — fungsi midtones transfer (auto-stretch STF) dan SCNR average neutral.",
     "Sequator — gagasan memisahkan langit dan latar depan (foreground blending) dengan masker.",
+    "AutoStakkert! dan Registax — alur lucky imaging (pilih frame terbaik, titik alignment) dan penajaman wavelet.",
     "LibRaw (libraw.org) — dipakai hanya saat pengujian untuk memverifikasi decoder DNG; tidak dikemas di aplikasi."
 )
 

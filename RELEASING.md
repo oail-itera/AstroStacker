@@ -1,5 +1,37 @@
 # Cara mengunggah dan merilis AstroStacker di GitHub
 
+## Cara utama: lewat GitHub Codespaces (dipakai untuk setiap update)
+
+Tidak perlu memasang Git di laptop; folder tersembunyi `.github` dan `.gitignore` ikut terunggah.
+
+1. Buka repo di GitHub → **Code → tab Codespaces → Create codespace on main**
+   (atau buka Codespace yang sudah ada di <https://github.com/codespaces>).
+2. Seret file **AstroStacker.zip** (tidak perlu diekstrak) ke panel **Explorer** di kiri.
+3. Buka **Terminal** (menu ☰ → Terminal → New Terminal), lalu jalankan
+   (ganti pesan commit sesuai versinya):
+
+   ```bash
+   unzip -o AstroStacker.zip
+   cp -r AstroStacker/. .
+   rm -rf AstroStacker AstroStacker.zip
+   git add -A
+   git update-index --chmod=+x gradlew
+   git commit -m "AstroStacker 1.1.0"
+   git push
+   ```
+
+4. Buka tab **Actions**: workflow **Build** berjalan (± 4–6 menit). Centang hijau = berhasil.
+   Jika silang merah, buka run-nya dan salin pesan error-nya.
+5. Buat rilis seperti langkah **4. Buat rilis** di bawah (tag baru, mis. `v1.1.0`).
+6. Hentikan/hapus Codespace di <https://github.com/codespaces> agar kuota gratis tidak terpakai.
+
+> File yang dihapus dari proyek tidak ikut terhapus oleh `cp`. Jika sebuah rilis menghapus file,
+> catatan rilis dari pengembang akan menyebut perintah `git rm` yang perlu dijalankan.
+
+---
+
+# Cara lama: unggah lewat browser (rilis pertama)
+
 Semua langkah bisa dilakukan lewat browser, tanpa perlu memasang Git.
 APK dibuat otomatis oleh GitHub Actions, jadi tidak perlu build di komputer sendiri.
 
@@ -20,7 +52,7 @@ APK dibuat otomatis oleh GitHub Actions, jadi tidak perlu build di komputer send
      semua file masuk ke subfolder dan build otomatis tidak akan berjalan.
    - Pastikan folder `.github` ikut. Jika tidak terlihat di Explorer, aktifkan
      **View → Show → Hidden items**.
-3. Tunggu sampai semua file selesai terunggah (± 49 file), isi *Commit changes* dengan
+3. Tunggu sampai semua file selesai terunggah (± 54 file), isi *Commit changes* dengan
    `AstroStacker 1.0.0`, lalu klik **Commit changes**.
 4. Buka tab **Actions**. Workflow **Build** akan berjalan (± 4–6 menit).
    Tanda centang hijau berarti kode berhasil dikompilasi. APK uji ada di bagian **Artifacts**

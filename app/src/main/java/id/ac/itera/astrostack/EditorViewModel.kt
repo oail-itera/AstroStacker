@@ -80,8 +80,12 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
     /** Masker langit dari foreground blending (koordinat gambar asli); null = tidak ada. */
     private var skyMask: SkyMask? = null
 
-    fun openFile(file: File, name: String, mask: SkyMask? = null) {
+    /** Jalankan auto (latar netral + stretch) saat membuka data linear; false untuk hasil Bulan/planet dari video. */
+    private var autoOnOpen = true
+
+    fun openFile(file: File, name: String, mask: SkyMask? = null, auto: Boolean = true) {
         skyMask = mask
+        autoOnOpen = auto
         load(name) { file }
     }
 
@@ -98,6 +102,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
 
     fun openUri(uri: Uri) {
         skyMask = null
+        autoOnOpen = true
         val name = displayName(uri)
         load(name) {
             val ext = name.substringAfterLast('.', "img")
@@ -136,10 +141,14 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
                 workW = src.w; workH = src.h
                 isLinear = src.linear
                 bg = AutoEdit.background(sm)
-                params = if (src.linear) withContext(Dispatchers.Default) { autoAllParams(sm, EditParams()) }
+                val doAuto = src.linear && autoOnOpen
+                params = if (doAuto) withContext(Dispatchers.Default) { autoAllParams(sm, EditParams()) }
                 else EditParams(neutralize = false)
-                status = "${src.w}×${src.h} · " +
-                        if (src.linear) "data linear, auto diterapkan" else "gambar sudah di-stretch (JPEG/8-bit)"
+                status = "${src.w}×${src.h} · " + when {
+                    doAuto -> "data linear, auto diterapkan"
+                    src.linear -> "hasil video (sudah dalam ruang warna tampilan), tanpa auto"
+                    else -> "gambar sudah di-stretch (JPEG/8-bit)"
+                }
                 render()
             } catch (e: OutOfMemoryError) {
                 status = "Memori tidak cukup untuk membuka gambar ini"
@@ -331,7 +340,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
                 fittedKey = null
                 overrides.clear()
                 cropping = false
-                if (src.linear) params = withContext(Dispatchers.Default) { autoAllParams(sm, params) }
+                if (src.linear && autoOnOpen) params = withContext(Dispatchers.Default) { autoAllParams(sm, params) }
                 status = if (c.isFull) "Crop direset: ${src.w}×${src.h}"
                 else "Crop diterapkan: ${src.w}×${src.h} px; auto dihitung ulang dari area crop"
                 update(params)
