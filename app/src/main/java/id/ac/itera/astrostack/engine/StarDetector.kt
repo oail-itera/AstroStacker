@@ -84,6 +84,77 @@ object StarDetector {
         return if (stars.size > maxStars) stars.subList(0, maxStars).toList() else stars
     }
 
+    /**
+     * Perkiraan FWHM bintang terang (piksel), dari luas area di atas setengah puncak.
+     * Tetap akurat untuk bintang tidak fokus yang berbentuk piringan. Mengembalikan 0 bila tidak ada bintang.
+     */
+    fun estimateFwhm(p: Plane): Double {
+        val w = p.w
+        val h = p.h
+        val b = boxBlur3(p.data, w, h)
+        val (med, sigma) = robustStats(b)
+        val thr = med + 10f * sigma
+        val r = 12
+        val peaks = ArrayList<Pair<Int, Float>>()
+        for (y in r until h - r step 2) for (x in r until w - r step 2) {
+            val i = y * w + x
+            val v = b[i]
+            if (v <= thr) continue
+            var isMax = true
+            loop@ for (dy in -3..3) for (dx in -3..3) {
+                if (dx == 0 && dy == 0) continue
+                if (b[i + dy * w + dx] > v) { isMax = false; break@loop }
+            }
+            if (isMax) peaks.add(i to v)
+        }
+        if (peaks.isEmpty()) return 0.0
+        peaks.sortByDescending { it.second }
+        val f = ArrayList<Double>()
+        for ((i, v) in peaks.take(40)) {
+            val half = med + 0.5f * (v - med)
+            var area = 0
+            val cx = i % w
+            val cy = i / w
+            for (dy in -r..r) for (dx in -r..r) if (b[(cy + dy) * w + cx + dx] > half) area++
+            f.add(2.0 * sqrt(area / Math.PI))
+        }
+        f.sort()
+        return f[f.size / 2]
+    }
+
+    /** Faktor binning untuk deteksi: bintang besar/tidak fokus dideteksi pada gambar yang diperkecil. */
+    fun binForFwhm(fwhm: Double): Int = when {
+        fwhm <= 5.5 -> 1
+        fwhm <= 10.0 -> 2
+        fwhm <= 15.0 -> 3
+        else -> 4
+    }
+
+    /** Perkecil gambar f×f (rata-rata). */
+    fun bin(p: Plane, f: Int): Plane {
+        if (f <= 1) return p
+        val w = p.w / f
+        val h = p.h / f
+        val o = FloatArray(w * h)
+        val inv = 1f / (f * f)
+        for (y in 0 until h) for (x in 0 until w) {
+            var s = 0f
+            for (yy in 0 until f) {
+                val row = (y * f + yy) * p.w + x * f
+                for (xx in 0 until f) s += p.data[row + xx]
+            }
+            o[y * w + x] = s * inv
+        }
+        return Plane(w, h, o)
+    }
+
+    /** Deteksi dengan binning [f]; koordinat dikembalikan ke skala aslinya. */
+    fun detectBinned(p: Plane, f: Int, maxStars: Int = 80): List<Star> {
+        if (f <= 1) return detect(p, maxStars)
+        val half = (f - 1) / 2f
+        return detect(bin(p, f), maxStars).map { Star(it.x * f + half, it.y * f + half, it.flux) }
+    }
+
     /** Median dan sigma (dari MAD) pada sub-sampel nilai berhingga. */
     fun robustStats(a: FloatArray, maxSamples: Int = 200_000): Pair<Float, Float> {
         val step = max(1, a.size / maxSamples)

@@ -94,12 +94,31 @@ class StackEngine(
 
         if (job.startrail) return@withContext startrail(job, loader, w, h)
 
+        // 0. Pilih skala deteksi: bintang tidak fokus/besar atau frame ber-noise lebih andal dideteksi
+        //    pada gambar yang diperkecil. Diuji pada frame pertama vs terakhir (pergeseran terbesar).
+        val tol0 = max(2.0, w / 800.0)
+        var binF = 1
+        run {
+            val a = firstLum ?: loader.loadLuminance(job.lights[0])
+            firstLum = a
+            val b = loader.loadLuminance(job.lights[nL - 1])
+            if (a.w == b.w && a.h == b.h) {
+                ensureActive()
+                val fw = StarDetector.estimateFwhm(a)
+                val (f, m) = DistortionRefiner.chooseDetectionBin(a, b, job.area, tol0)
+                binF = f
+                log(String.format(Locale.US, "Ukuran bintang ±%.1f px; deteksi pada skala 1/%d (uji frame pertama–terakhir: %d bintang cocok)", fw, f, m))
+                if (m < 20) log("Peringatan: sedikit bintang yang cocok. Periksa fokus; frame yang tidak tajam/berawan bisa gagal diselaraskan.")
+            }
+        }
+
         // 1. Deteksi bintang: "seed" (terang, di area acuan) + sebaran merata se-frame untuk model distorsi
         val seeds = arrayOfNulls<List<Star>>(nL)
         val field = arrayOfNulls<List<Star>>(nL)
         for (i in 0 until nL) {
             ensureActive()
-            val lum = if (i == 0 && firstLum != null) firstLum else loader.loadLuminance(job.lights[i])
+            val fl = firstLum
+            val lum = if (i == 0 && fl != null) fl else loader.loadLuminance(job.lights[i])
             firstLum = null
             if (i == 0) {
                 w = lum.w; h = lum.h
@@ -108,7 +127,7 @@ class StackEngine(
             if (lum.w != w || lum.h != h) {
                 log("Light ${i + 1}: ukuran ${lum.w}x${lum.h} berbeda, dilewati")
             } else {
-                val all = StarDetector.detect(lum, maxStars = 4000)
+                val all = StarDetector.detectBinned(lum, binF, 4000)
                 val x0 = (1f - job.area) / 2f * w; val x1 = (1f + job.area) / 2f * w
                 val y0 = (1f - job.area) / 2f * h; val y1 = (1f + job.area) / 2f * h
                 seeds[i] = all.filter { it.x in x0..x1 && it.y in y0..y1 }.take(80)
@@ -130,7 +149,7 @@ class StackEngine(
             .minByOrNull { kotlin.math.abs(it - (nL - 1) / 2.0) } ?: 0
         val refSeeds = seeds[ref]!!
         val refField = field[ref]!!
-        val tol = max(2.0, w / 800.0)
+        val tol = tol0 * binF
         val tf = arrayOfNulls<StarTransform>(nL)
         val sims = arrayOfNulls<Similarity>(nL)
         for (i in 0 until nL) {

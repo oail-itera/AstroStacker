@@ -143,6 +143,33 @@ object DistortionRefiner {
             hypot(t.mapX(r.x.toDouble(), r.y.toDouble()) - q.x, t.mapY(r.x.toDouble(), r.y.toDouble()) - q.y)
         }
 
+    /**
+     * Pilih faktor binning deteksi bintang (1–3) dengan mencoba menyelaraskan dua frame
+     * (sebaiknya pasangan dengan pergeseran terbesar). Bintang tidak fokus/besar dan frame ber-noise
+     * lebih mudah dicocokkan pada gambar yang diperkecil. Mengembalikan (faktor, bintang cocok).
+     */
+    fun chooseDetectionBin(a: Plane, b: Plane, area: Float, tol: Double): Pair<Int, Int> {
+        var best = 1
+        var bestN = -1
+        for (f in 1..3) {
+            val sa = StarDetector.detectBinned(a, f, 4000)
+            val sb = StarDetector.detectBinned(b, f, 4000)
+            val n = matchCount(sa, sb, a.w, a.h, area, tol * f)
+            // faktor lebih besar hanya dipilih bila jelas lebih baik
+            if (n > bestN * 1.15 + 2) { best = f; bestN = n }
+        }
+        return best to max(0, bestN)
+    }
+
+    private fun matchCount(sa: List<Star>, sb: List<Star>, w: Int, h: Int, area: Float, tol: Double): Int {
+        val x0 = (1f - area) / 2f * w; val x1 = (1f + area) / 2f * w
+        val y0 = (1f - area) / 2f * h; val y1 = (1f + area) / 2f * h
+        val seedA = sa.filter { it.x in x0..x1 && it.y in y0..y1 }.take(80)
+        val seedB = sb.filter { it.x in x0..x1 && it.y in y0..y1 }.take(80)
+        val sim = Aligner.align(seedA, seedB, tol) ?: return 0
+        return refine(spread(sa, w, h, 700), spread(sb, w, h, 700), sim.first, w, h, tol).matched
+    }
+
     /** Pilih bintang merata di seluruh frame (grid), bukan hanya yang paling terang. */
     fun spread(stars: List<Star>, w: Int, h: Int, max: Int, gx: Int = 8, gy: Int = 6): List<Star> {
         val cells = Array(gx * gy) { ArrayList<Star>() }

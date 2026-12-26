@@ -22,7 +22,7 @@
 |---|---|
 | **Input** | JPG, HEIF/HEIC, dan DNG dari ponsel mana pun. DNG mentah (tanpa kompresi atau Lossless JPEG seperti GCam/Lightroom) dibaca linear lalu di-debayer superpixel 2×2 |
 | **Kalibrasi** | Master dark, flat, dan bias (sigma-clipped) |
-| **Alignment bintang** | Pencocokan pola segitiga (geser + rotasi medan), lalu **model distorsi polinomial kubik** dari ratusan bintang — bintang di tepi lensa sudut lebar ponsel tetap bulat |
+| **Alignment bintang** | Pencocokan pola segitiga (geser + rotasi medan), lalu **model distorsi polinomial kubik** dari ratusan bintang — bintang di tepi lensa sudut lebar ponsel tetap bulat. Skala deteksi dipilih otomatis, sehingga bintang yang kurang fokus atau frame ber-noise tetap bisa diselaraskan |
 | **Area acuan** | Pencarian bintang dibatasi ke tengah frame (30–100%) agar cap waktu dan latar depan diabaikan |
 | **Sigma clipping** | κ 1,5–4,0 untuk membuang jejak satelit, pesawat, dan hot pixel |
 | **Foreground blending** | Stack latar depan tanpa alignment dibuat bersamaan, lalu digabung dengan masker otomatis + kuas + garis horizon |
