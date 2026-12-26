@@ -48,7 +48,9 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -184,6 +186,11 @@ fun VideoScreen(vm: VideoViewModel, onEdit: (File, Boolean) -> Unit) {
         }
 
         if (vm.log.isNotEmpty()) {
+            val clip = LocalClipboardManager.current
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Log (${vm.log.size} baris)", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                TextButton(onClick = { clip.setText(AnnotatedString(vm.log.joinToString("\n"))) }) { Text("Salin log") }
+            }
             Card(Modifier.fillMaxWidth()) {
                 Text(
                     vm.log.takeLast(40).joinToString("\n"),

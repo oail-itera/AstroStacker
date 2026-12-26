@@ -34,6 +34,8 @@ class StackViewModel(app: Application) : AndroidViewModel(app) {
     var startrail by mutableStateOf(false)
     var comet by mutableStateOf(false)
     var foreground by mutableStateOf(false)
+    /** 3 = otomatis (hingga kubik), 2 = kuadrat, 1 = geser + putar. */
+    var regOrder by mutableStateOf(3)
     val fgFrames = mutableStateListOf<Uri>()
 
     var running by mutableStateOf(false)
@@ -58,7 +60,7 @@ class StackViewModel(app: Application) : AndroidViewModel(app) {
         progress = 0f
         running = true
         val stackJob = StackJob(lights.toList(), darks.toList(), flats.toList(), biases.toList(), kappa, halfRes, area, startrail, comet,
-            foreground && !startrail, if (foreground && !startrail) fgFrames.toList() else emptyList())
+            foreground && !startrail, if (foreground && !startrail) fgFrames.toList() else emptyList(), regOrder)
         val engine = StackEngine(
             getApplication(),
             log = { m -> main.post { log.add(m) } },

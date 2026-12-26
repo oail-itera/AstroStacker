@@ -103,7 +103,8 @@ object DistortionRefiner {
      * dari tengah ke tepi sambil menaikkan orde model. Bintang diam (cap waktu, latar depan)
      * otomatis tidak cocok karena tidak mengikuti gerak langit.
      */
-    fun refine(ref: List<Star>, tgt: List<Star>, init: Similarity, w: Int, h: Int, tol: Double): RefineResult {
+    /** [maxOrder]: 1 = similarity saja (geser + putar), 2 = hingga kuadrat, 3 = hingga kubik (otomatis). */
+    fun refine(ref: List<Star>, tgt: List<Star>, init: Similarity, w: Int, h: Int, tol: Double, maxOrder: Int = 3): RefineResult {
         val cx = w / 2.0
         val cy = h / 2.0
         val rMax = hypot(cx, cy)
@@ -111,13 +112,14 @@ object DistortionRefiner {
         var model = "similarity"
         var best = Aligner.matches(ref, tgt, init, tol)
         for (frac in doubleArrayOf(0.45, 0.65, 0.8, 0.9, 1.0, 1.0)) {
+            if (maxOrder < 2) break
             val sub = ref.filter { hypot(it.x - cx, it.y - cy) <= frac * rMax }
             var m = Aligner.matches(sub, tgt, t, tol * 1.5)
             val order = when {
                 m.size >= 40 -> 3
                 m.size >= 16 -> 2
                 else -> 0
-            }
+            }.coerceAtMost(maxOrder)
             if (order == 0) continue
             var p = PolyTransform.fit(m, order, w, h) ?: continue
             // buang pasangan dengan sisa besar lalu hitung ulang

@@ -17,7 +17,8 @@ object StarDetector {
     fun detect(p: Plane, maxStars: Int = 80, kSigma: Float = 5f, area: Float = 1f): List<Star> {
         val w = p.w
         val h = p.h
-        val b = boxBlur3(p.data, w, h)
+        // buang hot pixel dulu (lonjakan 1 piksel), bintang tetap utuh
+        val b = boxBlur3(despike(p.data, w, h), w, h)
         val (med, sigma) = robustStats(b)
         val thr = med + kSigma * sigma
         val border = 8
@@ -91,7 +92,7 @@ object StarDetector {
     fun estimateFwhm(p: Plane): Double {
         val w = p.w
         val h = p.h
-        val b = boxBlur3(p.data, w, h)
+        val b = boxBlur3(despike(p.data, w, h), w, h)
         val (med, sigma) = robustStats(b)
         val thr = med + 10f * sigma
         val r = 12
@@ -169,6 +170,60 @@ object StarDetector {
         arr.sort()
         val mad = arr[arr.size / 2]
         return med to max(mad * 1.4826f, 1e-6f)
+    }
+
+    /**
+     * Hapus hot pixel: piksel yang jauh lebih terang dari SEMUA tetangganya (tetangga paling terang
+     * < 25% dari lonjakannya di atas median tetangga) diganti median tetangga. Bintang — setajam apa pun —
+     * selalu punya tetangga yang ikut terang, jadi tidak tersentuh.
+     */
+    fun despike(src: FloatArray, w: Int, h: Int): FloatArray {
+        val out = src.copyOf()
+        val sigma = robustStats(src).second
+        val nb = FloatArray(8)
+        for (y in 1 until h - 1) {
+            val o = y * w
+            for (x in 1 until w - 1) {
+                val i = o + x
+                val v = src[i]
+                var mx = src[i - w - 1]
+                nb[0] = mx
+                nb[1] = src[i - w]; nb[2] = src[i - w + 1]; nb[3] = src[i - 1]
+                nb[4] = src[i + 1]; nb[5] = src[i + w - 1]; nb[6] = src[i + w]; nb[7] = src[i + w + 1]
+                for (k in 1 until 8) if (nb[k] > mx) mx = nb[k]
+                if (v <= mx) continue                       // bukan puncak lokal: cepat dilewati
+                nb.sort()
+                val med = (nb[3] + nb[4]) * 0.5f
+                val excess = v - med
+                if (excess > 4f * sigma && v - mx > 0.75f * excess) out[i] = med
+            }
+        }
+        return out
+    }
+
+    /** Median 3×3 (jaringan pengurutan 19 perbandingan); tepi disalin apa adanya. */
+    fun median3(src: FloatArray, w: Int, h: Int): FloatArray {
+        val out = src.copyOf()
+        val v = FloatArray(9)
+        for (y in 1 until h - 1) {
+            val o = y * w
+            for (x in 1 until w - 1) {
+                val i = o + x
+                v[0] = src[i - w - 1]; v[1] = src[i - w]; v[2] = src[i - w + 1]
+                v[3] = src[i - 1]; v[4] = src[i]; v[5] = src[i + 1]
+                v[6] = src[i + w - 1]; v[7] = src[i + w]; v[8] = src[i + w + 1]
+                sw(v, 1, 2); sw(v, 4, 5); sw(v, 7, 8); sw(v, 0, 1); sw(v, 3, 4); sw(v, 6, 7)
+                sw(v, 1, 2); sw(v, 4, 5); sw(v, 7, 8); sw(v, 0, 3); sw(v, 5, 8); sw(v, 4, 7)
+                sw(v, 3, 6); sw(v, 1, 4); sw(v, 2, 5); sw(v, 4, 7); sw(v, 4, 2); sw(v, 6, 4)
+                sw(v, 4, 2)
+                out[i] = v[4]
+            }
+        }
+        return out
+    }
+
+    private fun sw(v: FloatArray, a: Int, b: Int) {
+        if (v[a] > v[b]) { val t = v[a]; v[a] = v[b]; v[b] = t }
     }
 
     private fun boxBlur3(src: FloatArray, w: Int, h: Int): FloatArray {

@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -49,7 +50,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
@@ -228,6 +231,17 @@ fun StackScreen(
                     steps = 6,
                     enabled = idle
                 )
+                Text("Model registrasi", style = MaterialTheme.typography.bodyMedium)
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("Otomatis" to 3, "Kuadrat" to 2, "Geser + putar" to 1).forEach { (label, ord) ->
+                        FilterChip(selected = vm.regOrder == ord, onClick = { vm.regOrder = ord }, label = { Text(label) }, enabled = idle)
+                    }
+                }
+                Text(
+                    "Otomatis memakai model kubik bila bintang cukup (lensa sudut lebar HP). " +
+                            "Pilih Geser + putar untuk lensa tele/teleskop atau bila bintang sangat sedikit.",
+                    style = MaterialTheme.typography.bodySmall
+                )
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Switch(checked = vm.foreground, onCheckedChange = { vm.foreground = it }, enabled = idle)
                     Spacer(Modifier.width(8.dp))
@@ -294,6 +308,11 @@ fun StackScreen(
         }
 
         if (vm.log.isNotEmpty()) {
+            val clip = LocalClipboardManager.current
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Log (${vm.log.size} baris)", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                TextButton(onClick = { clip.setText(AnnotatedString(vm.log.joinToString("\n"))) }) { Text("Salin log") }
+            }
             Card(Modifier.fillMaxWidth()) {
                 Text(
                     vm.log.takeLast(40).joinToString("\n"),

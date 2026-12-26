@@ -29,7 +29,9 @@ class StackJob(
     /** Foreground blending: buat juga stack latar depan (tanpa alignment). */
     val foreground: Boolean = false,
     /** Opsional: frame latar depan terpisah (mis. blue hour); kosong = pakai light yang sama. */
-    val fgFrames: List<Uri> = emptyList()
+    val fgFrames: List<Uri> = emptyList(),
+    /** Model registrasi maksimum: 3 = otomatis hingga kubik, 2 = hingga kuadrat, 1 = geser + putar saja. */
+    val regOrder: Int = 3
 )
 
 class StackOutput(
@@ -69,6 +71,11 @@ class StackEngine(
         val nCal = job.biases.size + job.darks.size + job.flats.size
         total = nL + 3 * 2 * (nCal + nL + job.fgFrames.size)
         val fgSame = job.foreground && !job.startrail && job.fgFrames.isEmpty()
+        val ver = try { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName } catch (_: Exception) { "?" }
+        log("AstroStacker $ver · ${if (job.startrail) "star trail" else "stacking"} · light $nL, dark ${job.darks.size}, " +
+                "flat ${job.flats.size}, bias ${job.biases.size} · κ=${job.kappa} · area ${(job.area * 100).toInt()}% · " +
+                "model ${when (job.regOrder) { 1 -> "geser+putar"; 2 -> "kuadrat"; else -> "otomatis" }}" +
+                (if (job.half) " · setengah resolusi" else "") + (if (job.foreground) " · foreground" else ""))
 
         var loader = FrameLoader(ctx, job.half, log)
         var firstLum: Plane? = loader.loadLuminance(job.lights[0])
@@ -162,7 +169,7 @@ class StackEngine(
                 continue
             }
             sims[i] = r.first
-            val rf = DistortionRefiner.refine(refField, field[i]!!, r.first, w, h, tol)
+            val rf = DistortionRefiner.refine(refField, field[i]!!, r.first, w, h, tol, job.regOrder)
             tf[i] = rf.transform
             log(String.format(Locale.US, "Light %d: geser %.1f, %.1f px, rotasi %.2f°, model %s, %d bintang, galat %.2f px",
                 i + 1, r.first.tx, r.first.ty, r.first.rotationDeg, rf.model, rf.matched, rf.rms))
