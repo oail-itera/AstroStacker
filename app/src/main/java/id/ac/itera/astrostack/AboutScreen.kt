@@ -120,6 +120,11 @@ private val REFERENCES = listOf(
                 "Astronomical Image and Data Analysis, Springer."
     ),
     Reference(
+        "Pemisahan langit dan latar depan berdasarkan rata-rata lokal dua kelas",
+        "Li, C., Kao, C., Gore, J., & Ding, Z. (2007). Implicit Active Contours Driven by Local Binary " +
+                "Fitting Energy. IEEE CVPR."
+    ),
+    Reference(
         "Dekode Lossless JPEG pada DNG",
         "ITU-T Recommendation T.81 (1992) | ISO/IEC 10918-1: Digital Compression and Coding of " +
                 "Continuous-Tone Still Images, proses lossless (SOF3)."
@@ -203,7 +208,7 @@ fun AboutScreen(onBack: () -> Unit) {
                 Text("Observatorium Astronomi Itera Lampung", style = MaterialTheme.typography.bodyMedium)
                 Text("Institut Teknologi Sumatera", style = MaterialTheme.typography.bodyMedium)
                 Spacer(Modifier.size(6.dp))
-                Text("Dibuat dengan bantuan Claude Opus 5.5", style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+                Text("Dibuat dengan bantuan Claude Opus 5.5 dan Claude Opus 5.6 (Anthropic)", style = MaterialTheme.typography.bodySmall, color = Color.Gray)
             }
         }
 

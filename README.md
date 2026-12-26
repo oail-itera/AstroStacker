@@ -25,7 +25,8 @@
 | **Alignment bintang** | Pencocokan pola segitiga (geser + rotasi medan), lalu **model distorsi polinomial kubik** dari ratusan bintang — bintang di tepi lensa sudut lebar ponsel tetap bulat. Skala deteksi dipilih otomatis dan hot pixel sensor dibuang sebelum deteksi, sehingga bintang yang kurang fokus atau frame ber-noise tetap bisa diselaraskan. Model registrasi bisa dipilih: Otomatis (hingga kubik), Kuadrat, atau Geser + putar |
 | **Area acuan** | Pencarian bintang dibatasi ke tengah frame (30–100%) agar cap waktu dan latar depan diabaikan |
 | **Sigma clipping** | κ 1,5–4,0 untuk membuang jejak satelit, pesawat, dan hot pixel |
-| **Foreground blending** | Stack latar depan tanpa alignment dibuat bersamaan, lalu digabung dengan masker otomatis + kuas + garis horizon |
+| **Bekukan latar depan** | Langit dan darat dipisahkan otomatis (patokan: bintang yang bergerak + kecerahan lokal), pohon/bangunan disembunyikan saat stacking langit sehingga tidak tersapu, lalu digabung kembali dalam keadaan tajam. Masker bisa diperbaiki dengan kuas (zoom dua jari) atau garis horizon |
+| **Foto latar depan lain** | Latar depan bisa diganti foto senja/siang/eksposur panjang dari posisi tripod yang sama; posisi disesuaikan otomatis, kecerahan bisa diatur |
 | **Star trail** | Mode lighten tanpa registrasi, opsi efek komet |
 | **Keluaran** | TIFF RGB 16-bit **linear** (untuk Siril/PixInsight/Photoshop) dan JPEG ter-stretch |
 
@@ -54,7 +55,7 @@ Memori tidak bergantung pada jumlah frame; foto 12 MP butuh ±340 MB tanpa kalib
 1. **Light**: pilih foto langit, disarankan **≥10 frame** (sigma clipping efektif mulai ±8–10 frame).
 2. Opsional: **Dark** (lensa ditutup, ISO & eksposur sama), **Flat**, **Bias**.
 3. Pilih mode **Stacking** atau **Star trail**, lalu tekan tombol mulai. Layar dibiarkan menyala selama proses.
-4. Bila *Pisahkan latar depan* aktif, tekan **Blend latar depan** untuk mengatur masker langit/tanah.
+4. Bila *Bekukan latar depan* aktif, tekan **Blend latar depan** untuk memeriksa masker atau memakai foto latar depan lain.
 5. Buka **Editor**: crop → background extraction → warna → stretch → simpan.
 
 **Bulan dari video:** tab **Video** → *Pilih video* → mode *Bulan / Matahari / Planet* → *Mulai lucky imaging*
@@ -94,6 +95,8 @@ app/src/main/java/id/ac/itera/astrostack/
     StackEngine.kt     alur stacking / star trail / stack latar depan per kanal
     EditCore.kt        pipeline editor, auto warna & stretch, background extraction
     Blend.kt           masker otomatis, kuas, horizon, feather, blend
+    SkySegmenter.kt    pemisah langit/latar depan otomatis
+    ForegroundPhoto.kt penyelarasan foto latar depan pengganti
     VideoReader.kt     dekode video (MediaCodec) → RGB, ekstraksi frame timelapse
     Lucky.kt           lucky imaging: penilaian frame, phase correlation, titik alignment, stack
     Wavelet.kt         penajaman wavelet à trous
@@ -105,7 +108,7 @@ app/src/main/java/id/ac/itera/astrostack/
 ## Kredit
 
 Dikembangkan oleh **Tim Pengembang AstroStacker** di Observatorium Astronomi Itera Lampung,
-Institut Teknologi Sumatera. Dibuat dengan bantuan Claude Opus 5.5.
+Institut Teknologi Sumatera. Dibuat dengan bantuan Claude Opus 5.5 dan Claude Opus 5.6 (Anthropic).
 
 Fitur terinspirasi dari Siril, DeepSkyStacker, PixInsight, Sequator, AutoStakkert!, dan Registax; tidak ada kode sumber mereka yang disertakan.
 Rincian pustaka pihak ketiga dan referensi algoritma ada di [NOTICE](NOTICE) dan di menu **Tentang** aplikasi.

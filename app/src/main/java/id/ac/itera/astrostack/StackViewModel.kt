@@ -49,6 +49,8 @@ class StackViewModel(app: Application) : AndroidViewModel(app) {
     private var output: StackOutput? = null
     val resultTiff: java.io.File? get() = output?.tiff
     val resultFg: java.io.File? get() = output?.fgTiff
+    val resultMask: java.io.File? get() = output?.maskFile
+    val resultFineMask: java.io.File? get() = output?.fineMaskFile
     private var job: Job? = null
     private val main = Handler(Looper.getMainLooper())
 

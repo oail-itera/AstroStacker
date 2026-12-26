@@ -3,7 +3,6 @@ package id.ac.itera.astrostack.engine
 import java.io.BufferedOutputStream
 import java.io.File
 import java.io.FileOutputStream
-import kotlin.math.ln
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -15,83 +14,53 @@ import kotlin.math.roundToInt
  */
 object MaskTools {
 
-    /**
-     * Masker otomatis. Di langit, stack yang diselaraskan lebih tajam (bintang berupa titik, di stack
-     * latar depan berupa jejak). Di latar depan, stack tanpa alignment lebih tajam. Skor per sel =
-     * ln(detail langit / detail latar depan); lalu dicari garis horizon per kolom yang paling memisahkan
-     * skor positif (atas) dan negatif (bawah). Objek latar depan yang menonjol di atas horizon
-     * (batang, dahan) ditandai dari skor negatif yang kuat.
-     */
-    fun autoMask(sky: Rgb, fg: Rgb): FloatArray {
-        val w = sky.w
-        val h = sky.h
-        val es = detailEnergy(sky)
-        val ef = detailEnergy(fg)
-        val cs = max(8, w / 100)
-        val gw = max(1, w / cs)
-        val gh = max(1, h / cs)
-        val cellS = DoubleArray(gw * gh)
-        val cellF = DoubleArray(gw * gh)
-        for (y in 0 until gh * cs) for (x in 0 until gw * cs) {
-            val i = y * w + x
-            val c = (y / cs) * gw + x / cs
-            cellS[c] += es[i].toDouble()
-            cellF[c] += ef[i].toDouble()
-        }
-        // lantai noise: sel tanpa detail (langit polos, tanah gelap polos) diberi skor ≈ 0
-        val eps = 0.25 * cellS.sorted()[cellS.size / 2] + 1e-12
-        val score = DoubleArray(gw * gh) { (ln((cellS[it] + eps) / (cellF[it] + eps))).coerceIn(-3.0, 3.0) }
+    /** Simpan / baca masker 0..1 sebagai 1 byte per piksel. */
+    fun writeMask(f: File, a: FloatArray) {
+        f.writeBytes(ByteArray(a.size) { (a[it].coerceIn(0f, 1f) * 255f + 0.5f).toInt().toByte() })
+    }
 
-        // horizon per kolom: maksimalkan Σ skor di atas − Σ skor di bawah ⇔ maksimalkan jumlah kumulatif
-        val hz = IntArray(gw)
-        for (cx in 0 until gw) {
-            var cum = 0.0
-            var best = 0.0
-            var bestH = 0
-            for (cy in 0 until gh) {
-                cum += score[cy * gw + cx]
-                if (cum > best) { best = cum; bestH = cy + 1 }
+    fun readMask(f: File, size: Int): ByteArray? =
+        if (f.length() == size.toLong()) f.readBytes() else null
+
+    /** Rata-rata blok f×f dari masker resolusi penuh → masker pratinjau pw×ph. */
+    fun shrinkMask(m: ByteArray, w: Int, f: Int, pw: Int, ph: Int): FloatArray {
+        val out = FloatArray(pw * ph)
+        val inv = 1f / (255f * f * f)
+        for (y in 0 until ph) for (x in 0 until pw) {
+            var s = 0
+            for (yy in 0 until f) {
+                val o = (y * f + yy) * w + x * f
+                for (xx in 0 until f) s += m[o + xx].toInt() and 0xFF
             }
-            hz[cx] = bestH
+            out[y * pw + x] = s * inv
         }
-        val smooth = medianFilter(hz, 5)
+        return out
+    }
 
-        val cell = FloatArray(gw * gh)
-        for (cy in 0 until gh) for (cx in 0 until gw) {
-            val c = cy * gw + cx
-            cell[c] = if (cy < smooth[cx] && score[c] > -1.5) 1f else 0f
-        }
-        // upsample (tetangga terdekat) ke resolusi pratinjau
+    /** Terapkan sapuan kuas (0 = tidak diubah, 1 = langit, 2 = latar depan) di atas masker otomatis. */
+    fun applyEdits(base: FloatArray, edits: ByteArray): FloatArray =
+        FloatArray(base.size) { when (edits[it].toInt()) { 1 -> 1f; 2 -> 0f; else -> base[it] } }
+
+    /** Masker akhir resolusi penuh = masker otomatis + sapuan kuas pratinjau, lalu feather. */
+    fun fullMask(auto: ByteArray?, w: Int, h: Int, edits: ByteArray, pw: Int, ph: Int, feather: Int): FloatArray {
+        val f = max(1, w / pw)
         val m = FloatArray(w * h)
         for (y in 0 until h) {
-            val cy = min(gh - 1, y / cs)
-            for (x in 0 until w) m[y * w + x] = cell[cy * gw + min(gw - 1, x / cs)]
+            val o = min(ph - 1, y / f) * pw
+            for (x in 0 until w) {
+                val i = y * w + x
+                m[i] = when (edits[o + min(pw - 1, x / f)].toInt()) {
+                    1 -> 1f
+                    2 -> 0f
+                    else -> if (auto == null) 1f else (auto[i].toInt() and 0xFF) / 255f
+                }
+            }
         }
-        return m
+        return feather(m, w, h, feather * f)
     }
 
-    /** Energi detail lokal: (L − blur3(L))². */
-    private fun detailEnergy(s: Rgb): FloatArray {
-        val w = s.w
-        val h = s.h
-        val l = FloatArray(w * h) { (s.r[it] + s.g[it] + s.b[it]) / 3f }
-        val bl = boxBlur(l, w, h, 1)
-        return FloatArray(w * h) { val d = l[it] - bl[it]; d * d }
-    }
-
-    private fun medianFilter(a: IntArray, k: Int): IntArray {
-        val r = k / 2
-        return IntArray(a.size) { i ->
-            val lo = max(0, i - r)
-            val hi = min(a.size - 1, i + r)
-            val win = a.copyOfRange(lo, hi + 1)
-            win.sort()
-            win[win.size / 2]
-        }
-    }
-
-    /** Kuas lingkaran: isi [value] (1 = langit, 0 = latar depan) di sekitar (cx, cy) radius [r] piksel pratinjau. */
-    fun paint(m: FloatArray, w: Int, h: Int, cx: Float, cy: Float, r: Float, value: Float) {
+    /** Kuas lingkaran: isi [value] (1 = langit, 2 = latar depan) di sekitar (cx, cy) radius [r] piksel pratinjau. */
+    fun paint(m: ByteArray, w: Int, h: Int, cx: Float, cy: Float, r: Float, value: Byte) {
         val r2 = r * r
         val x0 = max(0, (cx - r).toInt()); val x1 = min(w - 1, (cx + r).toInt())
         val y0 = max(0, (cy - r).toInt()); val y1 = min(h - 1, (cy + r).toInt())
@@ -102,7 +71,7 @@ object MaskTools {
     }
 
     /** Kuas sepanjang garis (agar sapuan cepat tidak putus-putus). */
-    fun paintStroke(m: FloatArray, w: Int, h: Int, ax: Float, ay: Float, bx: Float, by: Float, r: Float, value: Float) {
+    fun paintStroke(m: ByteArray, w: Int, h: Int, ax: Float, ay: Float, bx: Float, by: Float, r: Float, value: Byte) {
         val d = kotlin.math.hypot(bx - ax, by - ay)
         val n = max(1, (d / max(1f, r * 0.4f)).toInt())
         for (k in 0..n) {
@@ -115,10 +84,10 @@ object MaskTools {
      * Masker dari garis horizon yang digambar pengguna (titik-titik dalam piksel pratinjau):
      * di atas garis = langit, di bawah = latar depan. Di luar rentang garis, ujungnya diteruskan datar.
      */
-    fun fromHorizon(points: List<Pair<Float, Float>>, w: Int, h: Int): FloatArray? {
+    fun fromHorizon(points: List<Pair<Float, Float>>, w: Int, h: Int): ByteArray? {
         if (points.size < 2) return null
         val pts = points.sortedBy { it.first }
-        val m = FloatArray(w * h)
+        val m = ByteArray(w * h)
         var j = 0
         for (x in 0 until w) {
             val fx = x.toFloat()
@@ -132,7 +101,7 @@ object MaskTools {
                     if (x1 - x0 < 1e-3f) y0 else y0 + (y1 - y0) * (fx - x0) / (x1 - x0)
                 }
             }
-            for (y in 0 until h) m[y * w + x] = if (y < yLine) 1f else 0f
+            for (y in 0 until h) m[y * w + x] = if (y < yLine) 1 else 2
         }
         return m
     }
@@ -183,15 +152,18 @@ object MaskTools {
         return a + (b - a) * fy
     }
 
-    /** Gabungkan pratinjau: out = m·langit + (1−m)·latar depan. */
-    fun blendPreview(sky: Rgb, fg: Rgb, mf: FloatArray): Rgb {
+    /** Gabungkan pratinjau: out = m·langit + (1−m)·latar depan × [gain]. */
+    fun blendPreview(sky: Rgb, fg: Rgb, mf: FloatArray, gain: Float = 1f): Rgb {
         val n = sky.w * sky.h
         val r = FloatArray(n); val g = FloatArray(n); val b = FloatArray(n)
         for (i in 0 until n) {
             val m = mf[i]
-            r[i] = fg.r[i] + (sky.r[i] - fg.r[i]) * m
-            g[i] = fg.g[i] + (sky.g[i] - fg.g[i]) * m
-            b[i] = fg.b[i] + (sky.b[i] - fg.b[i]) * m
+            val gr = fg.r[i] * gain
+            r[i] = gr + (sky.r[i] - gr) * m
+            val gg = fg.g[i] * gain
+            g[i] = gg + (sky.g[i] - gg) * m
+            val gb = fg.b[i] * gain
+            b[i] = gb + (sky.b[i] - gb) * m
         }
         return Rgb(sky.w, sky.h, r, g, b)
     }
@@ -200,7 +172,7 @@ object MaskTools {
      * Gabungkan resolusi penuh ke TIFF 16-bit linear. Masker (resolusi pratinjau, sudah di-feather)
      * di-upsample bilinear per baris. Kedua TIFF harus berukuran sama dan dinormalisasi bersama.
      */
-    fun blendToTiff(sky: TiffSource, fg: TiffSource, mf: FloatArray, mw: Int, mh: Int, out: File) {
+    fun blendToTiff(sky: TiffSource, fg: TiffSource, mf: FloatArray, mw: Int, mh: Int, out: File, gain: Float = 1f) {
         require(sky.w == fg.w && sky.h == fg.h) { "ukuran stack langit dan latar depan berbeda" }
         val w = sky.w
         val h = sky.h
@@ -214,6 +186,7 @@ object MaskTools {
                 fg.readRowAt(y, fr, fgr, fb)
                 val v = (y + 0.5f) / h
                 for (x in 0 until w) mrow[x] = sample(mf, mw, mh, (x + 0.5f) / w, v)
+                if (gain != 1f) for (x in 0 until w) { fr[x] *= gain; fgr[x] *= gain; fb[x] *= gain }
                 for (x in 0 until w) {
                     val m = mrow[x]
                     sr[x] = fr[x] + (sr[x] - fr[x]) * m

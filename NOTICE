@@ -1,7 +1,7 @@
 AstroStacker
 Copyright 2026 Tim Pengembang AstroStacker di Observatorium Astronomi Itera Lampung Institut Teknologi Sumatera
 
-Developed with the assistance of Claude Opus 5.5 (Anthropic).
+Developed with the assistance of Claude Opus 5.5 and Claude Opus 5.6 (Anthropic).
 
 This product is licensed under the Apache License, Version 2.0 (see LICENSE).
 
@@ -33,6 +33,9 @@ Algorithms and specifications (implemented independently for this project):
   * Lucas-Kanade registration: Lucas, B. D., & Kanade, T. (1981), Proc. IJCAI, 674-679.
   * A trous wavelet transform: Holschneider et al. (1989); Starck, J.-L., &
     Murtagh, F. (2006), Astronomical Image and Data Analysis, Springer.
+  * Sky/foreground separation uses the local-mean region model of Li, C., Kao, C.,
+    Gore, J., & Ding, Z. (2007), "Implicit Active Contours Driven by Local Binary
+    Fitting Energy", IEEE CVPR (idea only; seeded with registered stars).
   * Lossless JPEG (DNG decoding): ITU-T Recommendation T.81 | ISO/IEC 10918-1.
   * Adobe Digital Negative (DNG) Specification; TIFF Revision 6.0.
   * sRGB transfer function: IEC 61966-2-1:1999.

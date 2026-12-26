@@ -105,7 +105,7 @@ fun AppRoot() {
                     onEditResult = { f -> editVm.openFile(f, "Hasil stack"); screen = "edit" },
                     onEditUri = { u -> editVm.openUri(u); screen = "edit" },
                     onAbout = { screen = "about" },
-                    onBlend = { sky, fg -> blendVm.open(sky, fg); screen = "blend" }
+                    onBlend = { sky, fg -> blendVm.open(sky, fg, stackVm.resultMask, stackVm.resultFineMask); screen = "blend" }
                 )
             } else {
                 VideoScreen(
@@ -245,7 +245,7 @@ fun StackScreen(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Switch(checked = vm.foreground, onCheckedChange = { vm.foreground = it }, enabled = idle)
                     Spacer(Modifier.width(8.dp))
-                    Text("Pisahkan latar depan (foreground blending)")
+                    Text("Bekukan latar depan (pohon, bangunan, tanah)")
                 }
                 if (vm.foreground) {
                     Text(

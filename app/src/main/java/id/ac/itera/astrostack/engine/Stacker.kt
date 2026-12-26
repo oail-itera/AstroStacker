@@ -55,6 +55,11 @@ class SigmaClipStacker(private val size: Int, private val kappa: Float) {
         return s
     }
 
+    /** Isi piksel yang tidak pernah mendapat data (selalu tertutup masker) dari [fill]. Panggil sebelum [result]/[meanResult]. */
+    fun fillEmpty(fill: FloatArray) {
+        for (i in 0 until size) if (n[i].toInt() == 0 && mean[i] == 0f && m2[i] == 0f) mean[i] = fill[i]
+    }
+
     /** Untuk kurang dari 3 frame: rata-rata biasa. */
     fun meanResult(): FloatArray = mean
 }

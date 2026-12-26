@@ -16,13 +16,13 @@ Tidak perlu memasang Git di laptop; folder tersembunyi `.github` dan `.gitignore
    rm -rf AstroStacker AstroStacker.zip
    git add -A
    git update-index --chmod=+x gradlew
-   git commit -m "AstroStacker 1.1.0"
+   git commit -m "AstroStacker 1.2.0"
    git push
    ```
 
 4. Buka tab **Actions**: workflow **Build** berjalan (± 4–6 menit). Centang hijau = berhasil.
    Jika silang merah, buka run-nya dan salin pesan error-nya.
-5. Buat rilis seperti langkah **4. Buat rilis** di bawah (tag baru, mis. `v1.1.0`).
+5. Buat rilis seperti langkah **4. Buat rilis** di bawah (tag baru, mis. `v1.2.0`).
 6. Hentikan/hapus Codespace di <https://github.com/codespaces> agar kuota gratis tidak terpakai.
 
 > File yang dihapus dari proyek tidak ikut terhapus oleh `cp`. Jika sebuah rilis menghapus file,
@@ -52,7 +52,7 @@ APK dibuat otomatis oleh GitHub Actions, jadi tidak perlu build di komputer send
      semua file masuk ke subfolder dan build otomatis tidak akan berjalan.
    - Pastikan folder `.github` ikut. Jika tidak terlihat di Explorer, aktifkan
      **View → Show → Hidden items**.
-3. Tunggu sampai semua file selesai terunggah (± 54 file), isi *Commit changes* dengan
+3. Tunggu sampai semua file selesai terunggah (± 56 file), isi *Commit changes* dengan
    `AstroStacker 1.0.0`, lalu klik **Commit changes**.
 4. Buka tab **Actions**. Workflow **Build** akan berjalan (± 4–6 menit).
    Tanda centang hijau berarti kode berhasil dikompilasi. APK uji ada di bagian **Artifacts**

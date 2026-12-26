@@ -41,7 +41,11 @@ class StackOutput(
     val used: Int,
     val total: Int,
     /** Stack latar depan (tanpa alignment), dinormalisasi sama dengan [tiff]; null jika tidak dibuat. */
-    val fgTiff: File? = null
+    val fgTiff: File? = null,
+    /** Masker langit otomatis resolusi penuh (1 byte per piksel, 255 = langit); null jika tidak ditemukan. */
+    val maskFile: File? = null,
+    /** Seperti [maskFile], tetapi celah daun terkecil pun dianggap langit (untuk latar depan dari foto lain). */
+    val fineMaskFile: File? = null
 )
 
 /**
@@ -87,7 +91,7 @@ class StackEngine(
             val masters = (if (job.darks.isNotEmpty() || job.biases.isNotEmpty()) 1 else 0) +
                     (if (job.flats.isNotEmpty()) 1 else 0)
             val fgArrays = if (fgSame) 35 else 0          // akumulator kedua untuk latar depan
-            val need = (w.toLong() * h * 4L * (55 + fgArrays + masters * 10) / 10) + (48L shl 20)
+            val need = (w.toLong() * h * 4L * (55 + fgArrays + (if (job.foreground) 3 else 0) + masters * 10) / 10) + (48L shl 20)
             val max = Runtime.getRuntime().maxMemory()
             log("Memori aplikasi ${max shr 20} MB, kebutuhan resolusi penuh ±${need shr 20} MB")
             if (need > max * 0.9) {
@@ -122,6 +126,9 @@ class StackEngine(
         // 1. Deteksi bintang: "seed" (terang, di area acuan) + sebaran merata se-frame untuk model distorsi
         val seeds = arrayOfNulls<List<Star>>(nL)
         val field = arrayOfNulls<List<Star>>(nL)
+        // luminans rata-rata tanpa alignment, bahan masker langit/latar depan
+        var still: FloatArray? = if (job.foreground) FloatArray(w * h) else null
+        var stillN = 0
         for (i in 0 until nL) {
             ensureActive()
             val fl = firstLum
@@ -140,6 +147,9 @@ class StackEngine(
                 seeds[i] = all.filter { it.x in x0..x1 && it.y in y0..y1 }.take(80)
                 field[i] = DistortionRefiner.spread(all, w, h, 700)
                 log("Light ${i + 1}/$nL: ${all.size} bintang")
+                still?.let { acc ->
+                    if (acc.size == lum.data.size) { for (k in acc.indices) acc[k] += lum.data[k]; stillN++ }
+                }
             }
             step()
         }
@@ -182,6 +192,40 @@ class StackEngine(
         log("Frame dipakai: ${usable.size}/$nL (referensi: light ${ref + 1})")
         if (usable.size < 2) throw IllegalStateException("Kurang dari 2 frame yang berhasil diselaraskan")
 
+        // 2b. Masker otomatis langit / latar depan
+        var hide: BooleanArray? = null
+        var maskFile: File? = null
+        var fineFile: File? = null
+        val acc = still
+        still = null
+        if (acc != null && stillN > 0) {
+            ensureActive()
+            for (k in acc.indices) acc[k] /= stillN
+            val verified = SkySegmenter.verifiedStars(field.toList(), tf.toList(), ref, w, h)
+            val seg = SkySegmenter.segment(acc, w, h, verified)
+            if (seg.found) {
+                log(String.format(Locale.US, "Masker otomatis: %d%% langit (%d bintang jadi patokan, kontras %.0f)",
+                    MaskTools.skyFraction(seg.alpha), verified.size, seg.contrast))
+                if (seg.contrast < 4f) log("Peringatan: langit dan latar depan hampir sama terang; periksa masker di layar Blend.")
+                hide = BooleanArray(w * h) { seg.alpha[it] < 0.97f }
+                maskFile = File(ctx.cacheDir, "mask_sky.u8").also { MaskTools.writeMask(it, seg.alpha) }
+                fineFile = File(ctx.cacheDir, "mask_fine.u8").also { MaskTools.writeMask(it, seg.fine) }
+                // hitung ulang registrasi tanpa "bintang" palsu di latar depan (lampu, celah daun)
+                fun skyOnly(l: List<Star>) = l.filter {
+                    seg.alpha[it.y.toInt().coerceIn(0, h - 1) * w + it.x.toInt().coerceIn(0, w - 1)] > 0.5f
+                }
+                val refSky = skyOnly(refField)
+                for (i in usable) {
+                    if (i == ref) continue
+                    val rf = DistortionRefiner.refine(refSky, skyOnly(field[i]!!), sims[i]!!, w, h, tol, job.regOrder)
+                    tf[i] = rf.transform
+                }
+                log("Registrasi dihitung ulang dari bintang di area langit saja; latar depan dibekukan saat stacking langit")
+            } else {
+                log("Masker otomatis: tidak menemukan latar depan yang jelas. Tandai dengan kuas di layar Blend.")
+            }
+        }
+
         // 3. Per kanal
         val names = arrayOf("merah", "hijau", "biru")
         val chFiles = Array(3) { File(ctx.cacheDir, "stack_ch$it.f32") }
@@ -203,28 +247,36 @@ class StackEngine(
                     ensureActive()
                     val p = loader.loadChannel(job.lights[i], c)
                     calibrate(p.data, offset, flat)
+                    // latar depan: frame yang sama tanpa warp (sebelum bagian daratnya disembunyikan)
+                    if (fgStacker != null) { if (pass == 1) fgStacker.addPass1(p.data) else fgStacker.addPass2(p.data) }
+                    // stack langit: piksel latar depan dikosongkan agar pohon/bangunan tidak ikut tersapu
+                    hide?.let { hd -> for (k in hd.indices) if (hd[k]) p.data[k] = Float.NaN }
                     val t = tf[i]!!
                     val frame = if (t === Similarity.IDENTITY) p.data else {
                         Warp.apply(p.data, w, h, t, warpBuf)
                         warpBuf
                     }
                     if (pass == 1) stacker.addPass1(frame) else stacker.addPass2(frame)
-                    // latar depan: frame yang sama tanpa warp
-                    if (fgStacker != null) { if (pass == 1) fgStacker.addPass1(p.data) else fgStacker.addPass2(p.data) }
                     step()
                 }
             }
+            val fgResult = fgStacker?.let { if (passes == 2) it.result() else it.meanResult() }
+            if (hide != null) {
+                // bagian yang selalu tertutup latar depan diisi dari gambar tanpa alignment
+                val fill = fgResult ?: loader.loadChannel(job.lights[ref], c).data.also { calibrate(it, offset, flat) }
+                stacker.fillEmpty(fill)
+            }
             val result = if (passes == 2) stacker.result() else stacker.meanResult()
             FloatIO.write(chFiles[c], result)
-            if (fgStacker != null) {
-                FloatIO.write(fgFiles[c], if (passes == 2) fgStacker.result() else fgStacker.meanResult())
+            if (fgResult != null) {
+                FloatIO.write(fgFiles[c], fgResult)
             } else if (doFg) {
                 // frame latar depan terpisah (eksposur berbeda): hanya bias + flat, tanpa dark
                 FloatIO.write(fgFiles[c], stackForeground(loader, job.fgFrames, c, bias, flat, w, h, job.kappa))
             }
         }
 
-        writeOutputs(chFiles, w, h, usable.size, nL, if (doFg) fgFiles else null)
+        writeOutputs(chFiles, w, h, usable.size, nL, if (doFg) fgFiles else null, maskFile, fineFile)
     }
 
     /** Master kalibrasi untuk kanal c: (offset = dark atau bias, flat ternormalisasi). */
@@ -324,7 +376,8 @@ class StackEngine(
     }
 
     private fun writeOutputs(
-        chFiles: Array<File>, w: Int, h: Int, used: Int, total: Int, fgFiles: Array<File>? = null
+        chFiles: Array<File>, w: Int, h: Int, used: Int, total: Int, fgFiles: Array<File>? = null,
+        maskFile: File? = null, fineFile: File? = null
     ): StackOutput {
         log("Menyusun hasil…")
         // maksimum bersama agar stack langit & latar depan punya skala kecerahan yang sama
@@ -355,7 +408,7 @@ class StackEngine(
             Bitmap.createScaledBitmap(bmp, (w * sc).toInt(), (h * sc).toInt(), true).also { bmp.recycle() }
         } else bmp
         progress(1f)
-        return StackOutput(tiff, jpeg, preview, used, total, fgTiff)
+        return StackOutput(tiff, jpeg, preview, used, total, fgTiff, maskFile, fineFile)
     }
 
     private suspend fun master(
