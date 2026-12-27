@@ -5,7 +5,7 @@
 <h1 align="center">AstroStacker</h1>
 
 <p align="center">
-  Stacking, star trail, lucky imaging Bulan/planet, dan pengolahan astrofoto langsung di ponsel Android — dari foto maupun video.<br>
+  Stacking, star trail, lucky imaging Bulan/planet, video timelapse, dan pengolahan astrofoto langsung di ponsel Android — dari foto maupun video.<br>
   <i>Astrophotography stacking, star trails, lunar/planetary lucky imaging and editing on your Android phone — from photos or video.</i>
 </p>
 
@@ -38,6 +38,14 @@
 | **Timelapse → Stacking / Star trail** | Frame video (setiap ke-N, maks 1000) diproses mesin stacking atau star trail yang sama dengan tab Foto |
 | **Input** | Video MP4/3GP/MKV yang bisa didekode HP (H.264/HEVC/…), rotasi & ruang warna dibaca dari metadata |
 
+### Timelapse (tab **Timelapse**)
+| Fitur | Keterangan |
+|---|---|
+| **Foto → video** | Kumpulan JPG/HEIF/DNG menjadi MP4 (H.264): 12/24/30/60 fps, 720p/1080p/4K, 16:9 atau rasio asli, tiga tingkat kualitas. Urut otomatis menurut waktu ambil (EXIF), atau nama file bila waktunya tidak lengkap |
+| **Komet** | Bintang diselaraskan, lalu komet dilacak dari dua ketukan (foto pertama & terakhir). Kamera bisa diam terhadap bintang atau **mengikuti komet**, dengan perbesaran 1–8× |
+| **Star trail** | Jejak terbentuk bertahap; blending tetap (lighten) atau memudar dengan panjang ekor yang bisa diatur |
+| **Pengaturan lain** | Durasi tiap foto, transisi halus, perataan kecerahan, tahan gambar terakhir, putar 90° |
+
 ### Editor
 | Fitur | Keterangan |
 |---|---|
@@ -62,6 +70,9 @@ Memori tidak bergantung pada jumlah frame; foto 12 MP butuh ±340 MB tanpa kalib
 → atur *Penajaman wavelet* (mulai dari *Preset Bulan*) → simpan atau *Lanjut ke editor*.
 Tips merekam: kunci fokus & eksposur di aplikasi kamera, matikan stabilisasi video dan HDR, rekam 20–60 detik.
 ⚠ Untuk Matahari selalu gunakan filter surya yang benar.
+
+**Video dari foto:** tab **Timelapse** → *Pilih foto* → pilih mode → atur FPS & resolusi → *Buat video* → *Simpan video MP4*.
+Untuk komet, zoom lalu ketuk inti komet di foto pertama dan terakhir. DNG di-stretch otomatis dengan satu pengaturan untuk semua foto.
 
 Tips:
 - Matikan watermark/cap waktu di aplikasi kamera.
@@ -100,6 +111,10 @@ app/src/main/java/id/ac/itera/astrostack/
     VideoReader.kt     dekode video (MediaCodec) → RGB, ekstraksi frame timelapse
     Lucky.kt           lucky imaging: penilaian frame, phase correlation, titik alignment, stack
     Wavelet.kt         penajaman wavelet à trous
+    TimelapseCore.kt   ukuran video, resampling, jejak bintang, lintasan komet
+    TimelapseMaker.kt  penyusun frame timelapse / star trail / komet
+    PhotoFrames.kt     pemuat foto + waktu EXIF untuk timelapse
+    VideoEncoder.kt    penulis MP4 H.264 (MediaCodec + MediaMuxer)
     Crop.kt            crop & pangkas tepi kosong
     TiffIO.kt          baca/tulis TIFF 16-bit
   MainActivity.kt, *Screen.kt, *ViewModel.kt   UI Jetpack Compose
@@ -110,7 +125,7 @@ app/src/main/java/id/ac/itera/astrostack/
 Dikembangkan oleh **Tim Pengembang AstroStacker** di Observatorium Astronomi Itera Lampung,
 Institut Teknologi Sumatera. Dibuat dengan bantuan Claude Opus 5.5 dan Claude Opus 5.6 (Anthropic).
 
-Fitur terinspirasi dari Siril, DeepSkyStacker, PixInsight, Sequator, AutoStakkert!, dan Registax; tidak ada kode sumber mereka yang disertakan.
+Fitur terinspirasi dari Siril, DeepSkyStacker, PixInsight, Sequator, AutoStakkert!, Registax, dan StarStaX; tidak ada kode sumber mereka yang disertakan.
 Rincian pustaka pihak ketiga dan referensi algoritma ada di [NOTICE](NOTICE) dan di menu **Tentang** aplikasi.
 
 ## Lisensi

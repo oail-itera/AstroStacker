@@ -150,6 +150,7 @@ private val INSPIRATIONS = listOf(
     "PixInsight (Pleiades Astrophoto) — fungsi midtones transfer (auto-stretch STF) dan SCNR average neutral.",
     "Sequator — gagasan memisahkan langit dan latar depan (foreground blending) dengan masker.",
     "AutoStakkert! dan Registax — alur lucky imaging (pilih frame terbaik, titik alignment) dan penajaman wavelet.",
+    "StarStaX — gagasan star trail bertahap dengan jejak memudar.",
     "LibRaw (libraw.org) — dipakai hanya saat pengujian untuk memverifikasi decoder DNG; tidak dikemas di aplikasi."
 )
 

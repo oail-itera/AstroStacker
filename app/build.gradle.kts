@@ -12,7 +12,7 @@ android {
         applicationId = "id.ac.itera.astrostack"
         minSdk = 28
         targetSdk = 35
-        // Di GitHub Actions nilai ini diisi otomatis dari tag rilis (mis. v1.2.0) dan nomor run
+        // Di GitHub Actions nilai ini diisi otomatis dari tag rilis (mis. v1.5.1) dan nomor run
         versionCode = (System.getenv("VERSION_CODE") ?: "1").toInt()
         versionName = System.getenv("VERSION_NAME") ?: "1.0.0"
     }

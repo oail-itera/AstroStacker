@@ -81,6 +81,7 @@ fun AppRoot() {
     val editVm: EditorViewModel = viewModel()
     val blendVm: BlendViewModel = viewModel()
     val videoVm: VideoViewModel = viewModel()
+    val timelapseVm: TimelapseViewModel = viewModel()
     var screen by rememberSaveable { mutableStateOf("stack") }
     var tab by rememberSaveable { mutableIntStateOf(0) }
     when (screen) {
@@ -94,10 +95,11 @@ fun AppRoot() {
         // statusBarsPadding di sini "memakai" inset status bar, sehingga systemBarsPadding di layar
         // di bawahnya tidak menambah jarak dobel
         else -> Column(Modifier.fillMaxSize().statusBarsPadding()) {
-            // Tab Foto (layar stacking yang sudah ada) | Video (lucky imaging & timelapse)
+            // Tab Foto (layar stacking yang sudah ada) | Video (lucky imaging & timelapse) | Timelapse (foto → video)
             TabRow(selectedTabIndex = tab) {
                 Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("Foto") })
                 Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("Video") })
+                Tab(selected = tab == 2, onClick = { tab = 2 }, text = { Text("Timelapse") })
             }
             if (tab == 0) {
                 StackScreen(
@@ -107,11 +109,13 @@ fun AppRoot() {
                     onAbout = { screen = "about" },
                     onBlend = { sky, fg -> blendVm.open(sky, fg, stackVm.resultMask, stackVm.resultFineMask); screen = "blend" }
                 )
-            } else {
+            } else if (tab == 1) {
                 VideoScreen(
                     videoVm,
                     onEdit = { f, auto -> editVm.openFile(f, "Hasil video", null, auto); screen = "edit" }
                 )
+            } else {
+                TimelapseScreen(timelapseVm)
             }
         }
     }
