@@ -7,6 +7,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.horizontalScroll
@@ -47,6 +48,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -66,6 +68,7 @@ import id.ac.itera.astrostack.engine.TimelapseMode
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -164,6 +167,7 @@ fun TimelapseScreen(vm: TimelapseViewModel) {
                 )
                 if (vm.framesPerPhoto > 1) Toggle("Transisi halus antar-foto", vm.crossfade, idle) { vm.crossfade = it }
                 Toggle("Ratakan kecerahan (kurangi kedipan)", vm.deflicker, idle) { vm.deflicker = it }
+                if (vm.deflicker) FlickerSettings(vm, idle)
                 Text("Tahan gambar terakhir: ${"%.1f".format(vm.hold)} dtk")
                 Slider(
                     value = vm.hold, onValueChange = { vm.hold = (it * 2f).roundToInt() / 2f },
@@ -276,6 +280,67 @@ private fun CometSettings(vm: TimelapseViewModel, idle: Boolean) {
     )
     Toggle("Lacak komet otomatis", vm.autoTrack, idle) { vm.autoTrack = it }
     Hint("Matikan bila pelacakan tertarik ke bintang terang; video memakai garis lurus antara kedua tanda.")
+}
+
+@Composable
+private fun FlickerSettings(vm: TimelapseViewModel, idle: Boolean) {
+    Text("Kekuatan")
+    Chips(listOf("Normal" to false, "Kuat" to true), vm.deflickerStrong, idle) { vm.deflickerStrong = it }
+    Text("Area acuan")
+    Chips(listOf("Otomatis (seluruh foto)" to false, "Kotak pilihan" to true), vm.useBox, idle) { vm.useBox = it }
+    if (!vm.useBox) {
+        Hint("Lampu mobil, awan, atau pesawat yang lewat diabaikan otomatis. Pakai kotak bila hasilnya masih berkedip.")
+        return
+    }
+    val bmp = vm.firstBmp
+    if (bmp == null) {
+        Hint("Pilih foto dulu.")
+        return
+    }
+    Hint(
+        if (vm.flickerBox == null) "Geser jari di foto untuk membuat kotak. Sebelum ada kotak, seluruh foto yang dipakai."
+        else "Pilih langit yang kosong, jauh dari lampu dan awan. Geser lagi untuk mengganti kotak."
+    )
+    BoxPicker(bmp, vm.flickerBox, idle) { vm.flickerBox = it }
+}
+
+/** Foto pertama dengan kotak acuan yang digambar dengan satu jari. */
+@Composable
+private fun BoxPicker(bmp: Bitmap, rect: FloatArray?, enabled: Boolean, onChange: (FloatArray) -> Unit) {
+    var size by remember { mutableStateOf(IntSize.Zero) }
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .aspectRatio(bmp.width / bmp.height.toFloat())
+            .onSizeChanged { size = it }
+            .pointerInput(bmp, enabled) {
+                if (!enabled) return@pointerInput
+                var u0 = 0f
+                var v0 = 0f
+                detectDragGestures(
+                    onDragStart = { p ->
+                        u0 = (p.x / size.width).coerceIn(0f, 1f)
+                        v0 = (p.y / size.height).coerceIn(0f, 1f)
+                    }
+                ) { change, _ ->
+                    change.consume()
+                    val u = (change.position.x / size.width).coerceIn(0f, 1f)
+                    val v = (change.position.y / size.height).coerceIn(0f, 1f)
+                    // kotak terlalu kecil tidak cukup untuk mengukur
+                    if (abs(u - u0) > 0.04f && abs(v - v0) > 0.04f) onChange(floatArrayOf(minOf(u, u0), minOf(v, v0), maxOf(u, u0), maxOf(v, v0)))
+                }
+            }
+    ) {
+        Image(bmp.asImageBitmap(), "Area acuan", Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+        if (rect != null) Canvas(Modifier.fillMaxSize()) {
+            drawRect(
+                Color(0xFF4DD0E1),
+                topLeft = Offset(rect[0] * this.size.width, rect[1] * this.size.height),
+                size = Size((rect[2] - rect[0]) * this.size.width, (rect[3] - rect[1]) * this.size.height),
+                style = Stroke(2.dp.toPx())
+            )
+        }
+    }
 }
 
 /** Pratinjau foto dengan zoom; ketuk untuk menandai komet. */

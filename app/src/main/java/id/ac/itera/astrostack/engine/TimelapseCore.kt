@@ -32,6 +32,10 @@ class TimelapseParams(
     val holdSeconds: Float = 0f,
     /** Ratakan kecerahan antar-foto. */
     val deflicker: Boolean = false,
+    /** Kekuatan perataan: lebar penghalusan dalam jumlah foto. */
+    val deflickerSigma: Float = 6f,
+    /** Area acuan perataan (kiri, atas, kanan, bawah; 0..1); null = seluruh foto. */
+    val deflickerArea: FloatArray? = null,
     /** Star trail: 1 = jejak tetap (lighten); < 1 = jejak lama memudar, nilai = sisa per foto. */
     val trailKeep: Float = 1f,
     /** Komet: 0 = bintang diam & komet bergerak, 1 = kamera mengikuti komet. */
@@ -76,35 +80,6 @@ object TimelapseMath {
             }
         }
         if (r != 0) r else (a.length - i) - (b.length - j)
-    }
-
-    /** Median kecerahan (0..255) dari sub-sampel; bagian kosong (hitam pekat) diabaikan. */
-    fun medianLevel(px: IntArray): Int {
-        val hist = IntArray(256)
-        val step = max(1, px.size / 60_000)
-        var n = 0
-        var i = 0
-        while (i < px.size) {
-            val p = px[i]
-            if (p and 0xFFFFFF != 0) {
-                hist[(((p shr 16) and 255) + 2 * ((p shr 8) and 255) + (p and 255)) shr 2]++
-                n++
-            }
-            i += step
-        }
-        if (n == 0) return 0
-        var s = 0
-        for (v in 0..255) { s += hist[v]; if (s * 2 >= n) return v }
-        return 255
-    }
-
-    fun applyGain(px: IntArray, g: Float) {
-        if (abs(g - 1f) < 0.004f) return
-        val lut = IntArray(256) { min(255, (it * g + 0.5f).toInt()) }
-        for (i in px.indices) {
-            val p = px[i]
-            px[i] = (0xFF shl 24) or (lut[(p shr 16) and 255] shl 16) or (lut[(p shr 8) and 255] shl 8) or lut[p and 255]
-        }
     }
 
     fun mix(a: IntArray, b: IntArray, t: Float, out: IntArray) {

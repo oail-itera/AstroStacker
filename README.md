@@ -44,7 +44,8 @@
 | **Foto → video** | Kumpulan JPG/HEIF/DNG menjadi MP4 (H.264): 12/24/30/60 fps, 720p/1080p/4K, 16:9 atau rasio asli, tiga tingkat kualitas. Urut otomatis menurut waktu ambil (EXIF), atau nama file bila waktunya tidak lengkap |
 | **Komet** | Bintang diselaraskan, lalu komet dilacak dari dua ketukan (foto pertama & terakhir). Kamera bisa diam terhadap bintang atau **mengikuti komet**, dengan perbesaran 1–8× |
 | **Star trail** | Jejak terbentuk bertahap; blending tetap (lighten) atau memudar dengan panjang ekor yang bisa diatur |
-| **Pengaturan lain** | Durasi tiap foto, transisi halus, perataan kecerahan, tahan gambar terakhir, putar 90° |
+| **Perataan kecerahan** | Mengurangi kedipan: semua foto diukur dulu, lalu dikoreksi per kanal warna. Lampu lewat, awan, dan senja tidak mengacaukan koreksi; area acuan bisa dipilih dengan kotak |
+| **Pengaturan lain** | Durasi tiap foto, transisi halus, tahan gambar terakhir, putar 90° |
 
 ### Editor
 | Fitur | Keterangan |
@@ -113,6 +114,7 @@ app/src/main/java/id/ac/itera/astrostack/
     Wavelet.kt         penajaman wavelet à trous
     TimelapseCore.kt   ukuran video, resampling, jejak bintang, lintasan komet
     TimelapseMaker.kt  penyusun frame timelapse / star trail / komet
+    Deflicker.kt       perataan kecerahan antar-foto
     PhotoFrames.kt     pemuat foto + waktu EXIF untuk timelapse
     VideoEncoder.kt    penulis MP4 H.264 (MediaCodec + MediaMuxer)
     Crop.kt            crop & pangkas tepi kosong

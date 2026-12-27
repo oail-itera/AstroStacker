@@ -5,6 +5,9 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
+/** FULL = resolusi penuh (komet), VIDEO = cukup seukuran video, SMALL = kecil (mengukur kecerahan). */
+enum class PhotoSize { FULL, VIDEO, SMALL }
+
 /** Satu foto sumber: [time] = waktu ambil (ms), null bila tidak diketahui. */
 class TimelapsePhoto(val name: String, val time: Long?)
 
@@ -14,8 +17,8 @@ class TimelapsePhoto(val name: String, val time: Long?)
  */
 class TimelapseMaker(
     private val photos: List<TimelapsePhoto>,
-    /** Muat foto ke-i; [full] = resolusi penuh (untuk komet), selain itu cukup seukuran video. */
-    private val load: (i: Int, full: Boolean) -> Packed,
+    /** Muat foto ke-i dengan ukuran yang diminta. */
+    private val load: (i: Int, size: PhotoSize) -> Packed,
     private val log: (String) -> Unit,
     private val progress: (Float) -> Unit,
     private val check: () -> Unit
@@ -33,14 +36,6 @@ class TimelapseMaker(
     private inner class Emitter(val p: TimelapseParams, val sink: FrameSink, size: Int) {
         private var prev: IntArray? = null
         private val buf = IntArray(size)
-        private var level = -1f
-
-        fun deflicker(px: IntArray) {
-            if (!p.deflicker) return
-            val m = max(1, TimelapseMath.medianLevel(px)).toFloat()
-            level = if (level < 0) m else level + 0.12f * (m - level)
-            TimelapseMath.applyGain(px, (level / m).coerceIn(0.6f, 1.6f))
-        }
 
         fun emit(px: IntArray) {
             val a = prev
@@ -60,17 +55,48 @@ class TimelapseMaker(
         }
     }
 
+    private fun solve(d: Deflicker, p: TimelapseParams): Map<Int, LevelFix> {
+        val m = d.solve()
+        val where = if (p.deflickerArea == null) "seluruh foto" else "kotak acuan"
+        log(if (m.isEmpty()) String.format(Locale.US, "Perataan kecerahan (%s): kedipan %.2f%%, sudah rata, tidak diubah", where, d.before * 100)
+        else String.format(Locale.US, "Perataan kecerahan (%s): kedipan %.2f%% → %.2f%%", where, d.before * 100, d.after * 100))
+        return m
+    }
+
     /** Timelapse biasa dan star trail. */
     private fun plain(p: TimelapseParams, w: Int, h: Int, sink: FrameSink) {
         val out = IntArray(w * h)
         val e = Emitter(p, sink, w * h)
         val trail = if (p.mode == TimelapseMode.STARTRAIL) TrailAccumulator(w * h, p.trailKeep) else null
         val shown = if (trail != null) IntArray(w * h) else out
+        // tahap ukur: semua foto dibaca kecil dulu, supaya koreksi tahu kecerahan sebelum DAN sesudahnya
+        var fix: Map<Int, LevelFix> = emptyMap()
+        val start = if (p.deflicker) 0.35f else 0f
+        if (p.deflicker) {
+            log("Mengukur kecerahan semua foto…")
+            val d = Deflicker(p.deflickerArea, p.deflickerSigma)
+            var r0 = 0f
+            for (i in photos.indices) {
+                check()
+                // foto yang gagal dibaca akan dilaporkan pada tahap berikutnya
+                val s = try { load(i, PhotoSize.SMALL) } catch (e: Exception) {
+                    if (e is kotlin.coroutines.cancellation.CancellationException) throw e
+                    null
+                }
+                if (s != null) {
+                    val r = s.w / s.h.toFloat()
+                    if (r0 == 0f) r0 = r
+                    if (kotlin.math.abs(r / r0 - 1f) <= 0.02f) d.measure(i, s)
+                }
+                progress(start * (i + 1) / photos.size)
+            }
+            fix = solve(d, p)
+        }
         var skipped = 0
         var ratio = 0f
         for (i in photos.indices) {
             check()
-            val src = tryLoad(i, false)
+            val src = tryLoad(i, PhotoSize.VIDEO)
             val r = src?.let { it.w / it.h.toFloat() } ?: 0f
             if (src != null && ratio == 0f) ratio = r
             if (src == null || kotlin.math.abs(r / ratio - 1f) > 0.02f) {
@@ -80,18 +106,18 @@ class TimelapseMaker(
             }
             val s = min(src.w / w.toDouble(), src.h / h.toDouble())
             TimelapseMath.sample(src, Similarity.IDENTITY, src.w / 2.0, src.h / 2.0, s, w, h, out)
-            e.deflicker(out)
+            fix[i]?.apply(out, w)
             trail?.add(out, shown)
             e.emit(shown)
-            progress((i + 1f) / photos.size)
+            progress(start + (1f - start) * (i + 1f) / photos.size)
         }
         if (photos.size - skipped < 2) throw IllegalStateException("Foto yang bisa dipakai kurang dari 2")
         e.finish()
         log("Foto dipakai: ${photos.size - skipped}/${photos.size}")
     }
 
-    private fun tryLoad(i: Int, full: Boolean): Packed? = try {
-        load(i, full)
+    private fun tryLoad(i: Int, size: PhotoSize): Packed? = try {
+        load(i, size)
     } catch (e: Exception) {
         if (e is kotlin.coroutines.cancellation.CancellationException) throw e
         log("${photos[i].name}: gagal dibaca (${e.message}), dilewati")
@@ -121,11 +147,11 @@ class TimelapseMaker(
         // ---- bintang tiap foto ----
         log("Tahap 1/2: menyelaraskan bintang dan melacak komet…")
         val refI = n / 2
-        var first: Plane? = lum(load(0, true))
+        var first: Plane? = lum(load(0, PhotoSize.FULL))
         val iw = first!!.w
         val ih = first.h
         val tol0 = max(2.0, iw / 800.0)
-        var last: Plane? = lum(load(n - 1, true))
+        var last: Plane? = lum(load(n - 1, PhotoSize.FULL))
         require(last!!.w == iw && last.h == ih) { "ukuran foto pertama dan terakhir berbeda" }
         val (bin, _) = DistortionRefiner.chooseDetectionBin(first, last, 1f, tol0)
         val tol = tol0 * bin
@@ -138,7 +164,7 @@ class TimelapseMaker(
         // lepaskan agar memori tidak menahan dua foto penuh
         first = null
         last = null
-        val ref = stars[refI] ?: StarDetector.detectBinned(lum(load(refI, true)), bin, 4000)
+        val ref = stars[refI] ?: StarDetector.detectBinned(lum(load(refI, PhotoSize.FULL)), bin, 4000)
         val refField = DistortionRefiner.spread(ref, iw, ih, 700)
 
         fun solve(s: List<Star>): StarTransform? {
@@ -156,10 +182,14 @@ class TimelapseMaker(
 
         // ---- posisi komet di tiap foto ----
         val pts = arrayOfNulls<DoubleArray>(n)
+        val flick = if (p.deflicker) Deflicker(p.deflickerArea, p.deflickerSigma) else null
         val usable = BooleanArray(n)
         for (i in 0 until n) {
             check()
-            val l = tryLoad(i, true)?.let { lum(it) }
+            val l = tryLoad(i, PhotoSize.FULL)?.let {
+                if (it.w == iw && it.h == ih) flick?.measure(i, it)
+                lum(it)
+            }
             if (l == null || l.w != iw || l.h != ih) { if (l != null) log("${photos[i].name}: ukuran berbeda, dilewati"); continue }
             if (aligned && tf[i] == null) tf[i] = solve(StarDetector.detectBinned(l, bin, 4000))
             if (aligned && tf[i] == null) { log("${photos[i].name}: gagal diselaraskan, dilewati"); continue }
@@ -185,6 +215,7 @@ class TimelapseMaker(
             log("Peringatan: lintasan komet tidak konsisten. Periksa kedua tanda komet, atau matikan pelacakan otomatis.")
 
         // ---- susun video ----
+        val fix = flick?.let { solve(it, p) } ?: emptyMap()
         log("Tahap 2/2: menyusun video…")
         val follow = p.follow || !aligned
         val scale = min(iw / w.toDouble(), ih / h.toDouble()) / p.zoom.coerceAtLeast(1f)
@@ -198,11 +229,11 @@ class TimelapseMaker(
         for (i in 0 until n) {
             check()
             if (!usable[i]) continue
-            val src = tryLoad(i, true) ?: continue
+            val src = tryLoad(i, PhotoSize.FULL) ?: continue
             val cx = if (follow) track.x(t[i]) + 0.5 else mx.coerceIn(hw, iw - hw)
             val cy = if (follow) track.y(t[i]) + 0.5 else my.coerceIn(hh, ih - hh)
             TimelapseMath.sample(src, tf[i]!!, cx, cy, scale, w, h, out)
-            e.deflicker(out)
+            fix[i]?.apply(out, w)
             e.emit(out)
             progress(0.5f + 0.5f * (i + 1) / n)
         }

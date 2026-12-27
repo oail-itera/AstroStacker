@@ -17,6 +17,7 @@ import androidx.lifecycle.viewModelScope
 import id.ac.itera.astrostack.engine.Packed
 import id.ac.itera.astrostack.engine.PhotoFrames
 import id.ac.itera.astrostack.engine.PhotoItem
+import id.ac.itera.astrostack.engine.PhotoSize
 import id.ac.itera.astrostack.engine.Similarity
 import id.ac.itera.astrostack.engine.TimelapseMaker
 import id.ac.itera.astrostack.engine.TimelapseMath
@@ -59,6 +60,11 @@ class TimelapseViewModel(app: Application) : AndroidViewModel(app) {
     var framesPerPhoto by mutableIntStateOf(1)
     var crossfade by mutableStateOf(true)
     var deflicker by mutableStateOf(false)
+    /** Perataan kuat: juga meredam perubahan kecerahan yang lebih lambat. */
+    var deflickerStrong by mutableStateOf(false)
+    /** Pakai kotak acuan; [flickerBox] = kiri, atas, kanan, bawah (0..1). */
+    var useBox by mutableStateOf(false)
+    var flickerBox by mutableStateOf<FloatArray?>(null)
     var hold by mutableFloatStateOf(1f)
     /** 0 = jejak tetap; > 0 = panjang ekor dalam jumlah foto. */
     var tail by mutableIntStateOf(0)
@@ -94,6 +100,8 @@ class TimelapseViewModel(app: Application) : AndroidViewModel(app) {
         mode = mode, fps = fps, shortSide = shortSide, wide = wide,
         framesPerPhoto = framesPerPhoto, crossfade = crossfade,
         holdSeconds = hold, deflicker = deflicker,
+        deflickerSigma = if (deflickerStrong) 20f else 6f,
+        deflickerArea = if (useBox) flickerBox else null,
         trailKeep = if (tail <= 0) 1f else Math.pow(0.05, 1.0 / tail).toFloat(),
         follow = follow, autoTrack = autoTrack, zoom = zoom
     )
@@ -141,12 +149,14 @@ class TimelapseViewModel(app: Application) : AndroidViewModel(app) {
         firstBmp = null
         lastBmp = null
         calibratedFor = null
+        flickerBox = null
     }
 
     /** Putar semua foto 90° searah jarum jam. */
     fun rotate() {
         if (running || loadingMarks) return
         frames.turn = (frames.turn + 90) % 360
+        flickerBox = null
         markFirst = null
         markLast = null
         firstBmp = null
@@ -225,7 +235,9 @@ class TimelapseViewModel(app: Application) : AndroidViewModel(app) {
                     VideoEncoder(file, w, h, p.fps, rate).use { enc ->
                         TimelapseMaker(
                             list.map { TimelapsePhoto(it.name, it.time) },
-                            { i, full -> frames.load(list[i].uri, if (full) 0 else need) },
+                            { i, size ->
+                                frames.load(list[i].uri, when (size) { PhotoSize.FULL -> 0; PhotoSize.VIDEO -> need; PhotoSize.SMALL -> 360 })
+                            },
                             ::post, ::postProgress, check
                         ).run(p, w, h, if (a != null && b != null) a to b else null, enc)
                         enc.finish()
