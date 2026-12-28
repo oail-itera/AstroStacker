@@ -13,4 +13,5 @@ captures/
 # Kunci tanda tangan rilis — JANGAN diunggah
 *.jks
 *.keystore
+kunci-rilis/
 keystore.properties

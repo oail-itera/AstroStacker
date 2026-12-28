@@ -86,6 +86,15 @@ Tips:
 - Android 9.0 (API 28) atau lebih baru.
 - Disarankan RAM ≥ 6 GB untuk foto 12 MP resolusi penuh; bila memori kurang, aplikasi otomatis memakai setengah resolusi.
 
+## Gagal memasang APK?
+
+- **"Aplikasi tidak terpasang" padahal versi lama sudah ada:** hapus AstroStacker lama, lalu pasang lagi.
+  Versi 1.5.2 ke bawah ditandatangani dengan kunci yang berbeda-beda; mulai 1.5.3 pembaruan bisa langsung dipasang.
+  Foto dan hasil yang sudah disimpan tidak ikut terhapus.
+- **Diblokir Play Protect:** ketuk *Detail lainnya* → *Tetap instal*. APK di luar Play Store sering diperingatkan.
+- **Sumber tidak dikenal:** izinkan pemasangan untuk aplikasi yang dipakai membuka APK (Chrome atau pengelola file).
+- **"Ada masalah saat mengurai paket":** unduhan tidak lengkap; unduh ulang langsung dari halaman rilis.
+
 ## Build dari kode sumber
 
 1. Android Studio → **Open** → pilih folder proyek ini, tunggu Gradle sync.

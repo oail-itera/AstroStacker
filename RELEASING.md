@@ -16,13 +16,13 @@ Tidak perlu memasang Git di laptop; folder tersembunyi `.github` dan `.gitignore
    rm -rf AstroStacker AstroStacker.zip
    git add -A
    git update-index --chmod=+x gradlew
-   git commit -m "AstroStacker 1.5.2"
+   git commit -m "AstroStacker 1.5.3"
    git push
    ```
 
 4. Buka tab **Actions**: workflow **Build** berjalan (± 4–6 menit). Centang hijau = berhasil.
    Jika silang merah, buka run-nya dan salin pesan error-nya.
-5. Buat rilis seperti langkah **4. Buat rilis** di bawah (tag baru, mis. `v1.5.2`).
+5. Buat rilis seperti langkah **4. Buat rilis** di bawah (tag baru, mis. `v1.5.3`).
 6. Hentikan/hapus Codespace di <https://github.com/codespaces> agar kuota gratis tidak terpakai.
 
 > File yang dihapus dari proyek tidak ikut terhapus oleh `cp`. Jika sebuah rilis menghapus file,
@@ -52,7 +52,7 @@ APK dibuat otomatis oleh GitHub Actions, jadi tidak perlu build di komputer send
      semua file masuk ke subfolder dan build otomatis tidak akan berjalan.
    - Pastikan folder `.github` ikut. Jika tidak terlihat di Explorer, aktifkan
      **View → Show → Hidden items**.
-3. Tunggu sampai semua file selesai terunggah (± 63 file), isi *Commit changes* dengan
+3. Tunggu sampai semua file selesai terunggah (± 64 file), isi *Commit changes* dengan
    `AstroStacker 1.0.0`, lalu klik **Commit changes**.
 4. Buka tab **Actions**. Workflow **Build** akan berjalan (± 4–6 menit).
    Tanda centang hijau berarti kode berhasil dikompilasi. APK uji ada di bagian **Artifacts**
@@ -61,42 +61,33 @@ APK dibuat otomatis oleh GitHub Actions, jadi tidak perlu build di komputer send
      sebelum merilis.
    - Jika tab Actions meminta konfirmasi, klik **I understand my workflows, go ahead and enable them**.
 
-## 3. (Sangat disarankan, sekali saja) Kunci tanda tangan rilis
+## 3. (Wajib, sekali saja) Kunci tanda tangan rilis
 
 Android hanya mau memperbarui aplikasi bila versi baru ditandatangani dengan kunci yang **sama**.
-Tanpa langkah ini, setiap rilis memakai kunci acak, sehingga pengguna harus menghapus aplikasi
-dulu setiap kali memperbarui.
+Tanpa kunci tetap, pembaruan ditolak dengan pesan "Aplikasi tidak terpasang". Karena itu workflow
+**Release** berhenti dengan pesan error bila kunci belum diisi.
 
-**a. Buat keystore lewat Android Studio** (tanpa perintah):
+**a. Buat kunci** di terminal Codespaces:
 
-1. Buka proyek `AstroStacker` di Android Studio.
-2. Menu **Build → Generate Signed App Bundle / APK… → APK → Next**.
-3. Di bagian *Key store path* klik **Create new…**, lalu isi:
-   - *Key store path*: mis. `D:\kunci\astrostacker-release.jks` (**simpan di luar folder proyek**)
-   - *Password* keystore, *Alias*: `astrostacker`, *Password* kunci, *Validity*: 25+ tahun,
-     *First and Last Name*: `Tim Pengembang AstroStacker`, *Organization*: `Observatorium Astronomi Itera Lampung`
-4. Klik **OK**, lalu **Cancel** (kita hanya butuh file `.jks`-nya).
-
-> Simpan file `.jks` dan sandinya di tempat aman (mis. Drive institusi). Jika hilang,
-> rilis berikutnya tidak bisa memperbarui aplikasi yang sudah terpasang.
-
-**b. Ubah keystore menjadi teks base64** lewat **PowerShell** (tekan Start, ketik `PowerShell`):
-
-```powershell
-[Convert]::ToBase64String([IO.File]::ReadAllBytes("D:\kunci\astrostacker-release.jks")) | Set-Clipboard
+```bash
+bash tools/buat-kunci.sh
 ```
 
-Isi base64 sekarang ada di clipboard.
+**b. Cadangkan.** Di panel Explorer, buka folder `kunci-rilis`, klik kanan `astrostacker-release.jks`
+dan `2-SIGNING_STORE_PASSWORD.txt` → **Download**. Simpan di tempat aman yang tidak publik.
+
+> Folder `kunci-rilis` tidak ikut terunggah ke GitHub. Jangan jalankan skrip ini lagi untuk rilis berikutnya:
+> jika kunci hilang atau diganti, pengguna harus menghapus aplikasi dulu sebelum memasang versi baru.
 
 **c. Simpan sebagai Secret di GitHub**: repo → **Settings → Secrets and variables → Actions →
 New repository secret**. Buat empat secret:
 
 | Name | Secret |
 |---|---|
-| `SIGNING_KEYSTORE_BASE64` | tempel (Ctrl+V) hasil langkah b |
-| `SIGNING_STORE_PASSWORD` | sandi keystore |
+| `SIGNING_KEYSTORE_BASE64` | isi `1-SIGNING_KEYSTORE_BASE64.txt` |
+| `SIGNING_STORE_PASSWORD` | isi `2-SIGNING_STORE_PASSWORD.txt` |
 | `SIGNING_KEY_ALIAS` | `astrostacker` |
-| `SIGNING_KEY_PASSWORD` | sandi kunci |
+| `SIGNING_KEY_PASSWORD` | isi `4-SIGNING_KEY_PASSWORD.txt` |
 
 ## 4. Buat rilis
 
@@ -125,7 +116,7 @@ Tautan unduhan yang bisa dibagikan:
 
 1. Ubah kode, unggah file yang berubah (**Add file → Upload files**, seret dengan struktur
    folder yang sama), lalu **Commit changes**.
-2. Buat rilis baru dengan tag lebih tinggi, mis. `v1.5.3` (perbaikan) atau `v1.6.0` (fitur baru).
+2. Buat rilis baru dengan tag lebih tinggi, mis. `v1.5.4` (perbaikan) atau `v1.6.0` (fitur baru).
    Nomor versi di aplikasi otomatis mengikuti tag.
 
 ## Alternatif: lewat Git (jika tersedia)
